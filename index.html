@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>2D → 3D</title>
+  <meta name="claude:search" content="An interactive, illustrated course on how 3D graphics reach a 2D screen: coordinates, meshes, projection, rotation matrices, transforms, lighting, rasterization and shaders. A second part explains how Blender works: viewport vs. render, materials and UVs, keyframe animation and rigging, modeling and modifiers. Readers drag sliders and 3D views that show the live math. Available in English, Mongolian and Japanese, with a searchable glossary.">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <aside id="side">
+    <div class="brand">
+      <a href="#intro" class="logo"><span>2D</span><b>→</b><span>3D</span></a>
+      <div id="subtitle"></div>
+    </div>
+    <div class="lang" aria-label="Language"></div>
+    <nav id="nav"></nav>
+  </aside>
+  <button id="menu" aria-label="Menu">☰</button>
+  <main id="content"></main>
+
+  <!-- core: math, UI, renderers -->
+  <script src="js/core/math.js"></script>
+  <script src="js/core/app.js"></script>
+  <script src="js/core/meshes.js"></script>
+  <script src="js/core/view3d.js"></script>
+  <script src="js/core/raster.js"></script>
+
+  <!-- chapters (each one registers itself with APP.chapter) -->
+  <script src="js/chapters/00-intro.js"></script>
+  <script src="js/chapters/01-coordinates.js"></script>
+  <script src="js/chapters/02-meshes.js"></script>
+  <script src="js/chapters/03-projection.js"></script>
+  <script src="js/chapters/04-rotation.js"></script>
+  <script src="js/chapters/05-transforms.js"></script>
+  <script src="js/chapters/06-pipeline.js"></script>
+  <script src="js/chapters/07-light.js"></script>
+  <script src="js/chapters/08-shaders.js"></script>
+  <script src="js/chapters/09-render.js"></script>
+  <script src="js/chapters/10-materials.js"></script>
+  <script src="js/chapters/11-animation.js"></script>
+  <script src="js/chapters/12-modeling.js"></script>
+  <script src="js/chapters/13-glossary.js"></script>
+  <script>APP.start();</script>
+</body>
+</html>

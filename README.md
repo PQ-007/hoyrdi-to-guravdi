@@ -1,0 +1,35 @@
+# 2D → 3D
+
+An interactive explainer of how 3D graphics work: from a single point in space to the pixels on your screen, and how programs like Blender model, animate and render. It is available in English, Mongolian and Japanese.
+
+## Open it
+
+There is no build step and nothing to install. Open `index.html` in a browser (it works straight from `file://`).
+If you want a local server anyway:
+
+```sh
+python3 -m http.server 8000   # then open http://localhost:8000
+```
+
+## Chapters
+
+| # | Part I: from 3D points to 2D pixels | # | Part II: how 3D software works |
+|---|---|---|---|
+| 0 | Introduction | 9 | Viewport vs. render (path tracer) |
+| 1 | Coordinates & vectors | 10 | Materials, UVs & textures |
+| 2 | Meshes | 11 | Animation & rigging |
+| 3 | Projection | 12 | Modeling, modifiers & the pipeline |
+| 4 | Rotation & trigonometry | ★ | Glossary (about 70 terms) |
+| 5 | Matrices & transforms | | |
+| 6 | Camera & the graphics pipeline | | |
+| 7 | Normals, light & depth | | |
+| 8 | Rasterization & shaders (live WebGL editor) | | |
+
+## How it is built
+
+- Plain HTML, CSS and classic `<script>` files, with no frameworks.
+- `js/core/math.js`: vectors and 4×4 matrices (Z-up, like Blender).
+- `js/core/view3d.js`: a small 3D viewer drawn with Canvas 2D.
+- `js/core/raster.js`: a software rasterizer with a z-buffer.
+- `js/core/app.js`: the router, language switching and UI helpers.
+- `js/chapters/NN-*.js`: one file per chapter. Each holds its text in all three languages and its interactive widgets.
