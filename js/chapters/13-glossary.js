@@ -296,37 +296,41 @@
   ];
 
   function glossary(el) {
-    const chTitle = (id) => {
-      const c = APP.chapters.find((x) => x.id === id);
-      return c ? `${c.num != null ? c.num + '. ' : ''}${L(c.title)}` : id;
-    };
-    const input = h('input', { class: 'gloss-search', type: 'search', placeholder: L({ en: `Search ${TERMS.length} terms… (e.g. normal, UV, render)`, mn: `${TERMS.length} нэр томьёоноос хайх… (ж: нормаль, UV, рендер)`, ja: `${TERMS.length}語から検索…（例：法線、UV、レンダー）` }) });
-    const count = h('div', { style: 'color:var(--dim);font-size:13px;margin:-8px 0 8px' });
-    const list = h('div');
-    el.append(input, count, list);
+    el.classList.remove('widget');
     const lang = APP.lang;
-    const sorted = TERMS.slice().sort((a, b) => a.t[lang].localeCompare(b.t[lang], lang));
+    const others = ['en', 'mn', 'ja'].filter((l) => l !== lang);
+    const input = h('input', { type: 'search', 'aria-label': L({ en: 'Filter terms', mn: 'Нэр томьёо шүүх', ja: '用語を絞り込む' }), placeholder: L({ en: `Filter ${TERMS.length} terms, in any language…`, mn: `${TERMS.length} нэр томьёог аль ч хэлээр шүүх…`, ja: `${TERMS.length}語を、どの言語でも絞り込み…` }) });
+    const count = h('span', { class: 'gloss-count' });
+    const list = h('div');
+    el.append(h('div', { class: 'gloss-tools' }, h('label', { class: 'gloss-search' }, input, h('kbd', {}, '/')), count), list);
+    const order = APP.chapters.map((c) => c.id);
+    const groups = order.map((id) => [id, TERMS.filter((t) => t.ch === id)]).filter(([, ts]) => ts.length);
     function render() {
       const q = input.value.trim().toLowerCase();
-      list.innerHTML = '';
-      let n = 0;
-      for (const it of sorted) {
-        const hay = [it.t.en, it.t.mn, it.t.ja, it.d[lang]].join(' ').toLowerCase();
-        if (q && !hay.includes(q)) continue;
-        n++;
-        const others = APP.LANGS.map((l) => l[0]).filter((l) => l !== lang);
-        list.append(
-          h('div', { class: 'gloss-item' }, [
-            h('div', { class: 'gloss-terms', html: `<b>${it.t[lang]}</b>${others.map((l) => `<span>${it.t[l]}</span>`).join('')}<em><a href="#${it.ch}" style="color:inherit">→ ${chTitle(it.ch)}</a></em>` }),
-            h('div', { class: 'gloss-def', html: it.d[lang] }),
-          ])
-        );
+      let n = 0, html = '';
+      for (const [id, ts] of groups) {
+        const hit = ts.filter((it) => !q || [it.t.en, it.t.mn, it.t.ja, it.d[lang]].join(' ').toLowerCase().includes(q));
+        if (!hit.length) continue;
+        n += hit.length;
+        const c = APP.chapters.find((x) => x.id === id);
+        const kick = c.num != null ? L({ en: `Chapter ${c.num}`, mn: `${c.num}-р бүлэг`, ja: `第${c.num}章` }) : '';
+        html += `<section class="gloss-group"><header><p class="eyebrow">${kick}</p><h2><a href="#${id}">${L(c.title)}</a></h2></header>${hit
+          .map((it) => `<div class="gloss-row"><div class="gloss-fig">${APP.glossFig(it.t.en)}</div><div class="gloss-name"><b>${it.t[lang]}</b>${others.map((l) => `<span lang="${l}">${it.t[l]}</span>`).join('')}</div><p class="gloss-def">${it.d[lang]}</p></div>`)
+          .join('')}</section>`;
       }
+      list.innerHTML = html || `<p class="muted" style="margin-top:2rem">${L({ en: 'Nothing found.', mn: 'Олдсонгүй.', ja: '見つかりません。' })}</p>`;
       count.textContent = q ? `${n} / ${TERMS.length}` : '';
-      if (!n) list.append(h('p', { style: 'color:var(--dim)' }, L({ en: 'Nothing found.', mn: 'Олдсонгүй.', ja: '見つかりません。' })));
     }
     input.addEventListener('input', render);
+    const onKey = (e) => {
+      if (e.key === '/' && document.activeElement !== input) {
+        e.preventDefault();
+        input.focus();
+      }
+    };
+    document.addEventListener('keydown', onKey);
     render();
+    return () => document.removeEventListener('keydown', onKey);
   }
 
   APP.chapter({
@@ -335,9 +339,9 @@
     part: 3,
     title: { en: 'Glossary', mn: 'Нэр томьёоны толь', ja: '用語集' },
     lead: {
-      en: 'Every term from this site in one place, in all three languages, with a link back to where it is explained.',
-      mn: 'Энэ сайтын бүх нэр томьёо нэг дор, гурван хэлээр, тайлбарласан бүлэг рүү холбоостой.',
-      ja: 'このサイトの用語をひとまとめに。3か国語で、説明している章へのリンクつき。',
+      en: 'Every term on this site, chapter by chapter in the order you meet them, with its name in the other two languages.',
+      mn: 'Энэ сайтын бүх нэр томьёо, танилцах дарааллаар нь бүлэг бүлгээр, нөгөө хоёр хэл дээрх нэртэй нь.',
+      ja: 'このサイトのすべての用語を、出てくる章の順に。ほかの2か国語での呼び方も添えて。',
     },
     blurb: { en: 'Searchable list of 3D terms in EN / MN / JA.', mn: 'EN / MN / JA хэлээрх 3D нэр томьёоны хайлттай жагсаалт.', ja: '英・モンゴル・日の3D用語を検索できる一覧。' },
     body: { en: '<div data-w="glossary"></div>', mn: '<div data-w="glossary"></div>', ja: '<div data-w="glossary"></div>' },

@@ -324,7 +324,7 @@
       }
     },
     text(ctx, s, x, y, color = '#e8e8e8', o = {}) {
-      ctx.font = `${o.weight || 500} ${o.size || 12}px system-ui, "Noto Sans", "Noto Sans JP", sans-serif`;
+      ctx.font = `${o.weight || 500} ${o.size || 12}px Geist, system-ui, "Noto Sans", "Noto Sans JP", sans-serif`;
       ctx.textAlign = o.align || 'left';
       ctx.textBaseline = o.base || 'middle';
       if (o.bg) {
@@ -386,8 +386,14 @@
   const T = {
     prev: { en: 'Previous', mn: 'Өмнөх', ja: '前へ' },
     next: { en: 'Next', mn: 'Дараах', ja: '次へ' },
-    chapter: { en: 'Chapter', mn: 'Бүлэг', ja: '第' },
-    contents: { en: 'Contents', mn: 'Агуулга', ja: '目次' },
+    learn: { en: 'Learn', mn: 'Суралцах', ja: '学ぶ' },
+    glossary: { en: 'Glossary', mn: 'Нэр томьёо', ja: '用語集' },
+    read: { en: 'Read', mn: 'Уншсан', ja: '読了' },
+    course: { en: 'Course', mn: 'Сургалт', ja: 'コース' },
+    onPage: { en: 'On this page', mn: 'Энэ хуудсанд', ja: 'このページの内容' },
+    top: { en: 'Back to top', mn: 'Дээш буцах', ja: 'ページの先頭へ' },
+    menu: { en: 'Menu', mn: 'Цэс', ja: 'メニュー' },
+    readMark: { en: 'Read', mn: 'Уншсан', ja: '読了' },
     subtitle: {
       en: 'An interactive guide to 3D math & how Blender works',
       mn: '3D математик ба Blender-ийн ажиллагааг харилцан үйлдлээр сурах',
@@ -396,57 +402,74 @@
   };
   APP.T = T;
 
-  function chapterLabel(i) {
-    const n = APP.chapters[i].num;
+  const HOME = {
+    eyebrow: (n) => ({ en: `A course in ${n} chapters`, mn: `${n} бүлэгтэй сургалт`, ja: `全${n}章のコース` }),
+    title: { en: 'From 2D to <em>3D</em>', mn: '2D-ээс <em>3D</em> рүү', ja: '2Dから<em>3D</em>へ' },
+    tagline: {
+      en: 'How a flat screen shows a 3D world, the math that makes it work, and how Blender puts it all together.',
+      mn: 'Хавтгай дэлгэц 3D ертөнцийг хэрхэн харуулдаг, түүний цаадах математик, мөн Blender бүгдийг хэрхэн нэгтгэдэг вэ.',
+      ja: '平らな画面が3Dの世界をどう映すのか、それを支える数学、そしてBlenderがそれらをどう組み合わせているのか。',
+    },
+    start: { en: 'Start reading', mn: 'Уншиж эхлэх', ja: '読みはじめる' },
+    cont: { en: 'Continue', mn: 'Үргэлжлүүлэх', ja: '続きから' },
+    blender: { en: 'Part II: Blender', mn: 'II хэсэг: Blender', ja: '第2部：Blender' },
+    hint: { en: 'A cube, the rays to your eye, and the picture they make. Drag to look around.', mn: 'Куб, нүд рүү чиглэсэн цацрагууд, тэдний үүсгэх зураг. Чирж эргэн тойрноо хар.', ja: '立方体、目へ向かう光線、そしてそれが作る像。ドラッグで見回せます。' },
+    steps: [
+      [{ en: 'Read', mn: 'Унш', ja: '読む' }, { en: 'Each chapter explains one idea in plain language, with the math written out step by step.', mn: 'Бүлэг бүр нэг санааг энгийн хэлээр, математикийг нь алхам алхмаар бичиж тайлбарлана.', ja: '各章で1つのアイデアを、数式を一歩ずつ書きながらやさしく説明します。' }],
+      [{ en: 'Play', mn: 'Тогло', ja: 'さわる' }, { en: 'Drag, slide and click. Every demo shows its numbers live as you change it.', mn: 'Чир, гулсуул, дар. Демо бүр өөрчлөх тусам тоонуудаа шууд харуулна.', ja: 'ドラッグ、スライド、クリック。どのデモも、動かすと数値がその場で変わります。' }],
+      [{ en: 'Use it in Blender', mn: 'Blender-т ашигла', ja: 'Blenderで使う' }, { en: 'Each chapter ends with the Blender panels and shortcuts that do the same thing.', mn: 'Бүлэг бүр ижил зүйлийг хийдэг Blender-ийн самбар, товчлолоор төгсөнө.', ja: '各章の終わりに、同じことをするBlenderのパネルとショートカットを紹介します。' }],
+    ],
+  };
+
+  // ---- reading progress (this browser only)
+  const readSet = (() => {
+    try {
+      return new Set(JSON.parse(localStorage.getItem('h3-read') || '[]'));
+    } catch (e) {
+      return new Set();
+    }
+  })();
+  const numbered = () => APP.chapters.filter((c) => c.num != null);
+  function markRead(id) {
+    if (readSet.has(id)) return;
+    readSet.add(id);
+    try {
+      localStorage.setItem('h3-read', JSON.stringify([...readSet]));
+    } catch (e) {}
+    renderHeader(current);
+  }
+
+  function chapterLabel(ch) {
+    const n = ch.num;
     if (n == null) return '';
     if (APP.lang === 'ja') return `第${n}章`;
     if (APP.lang === 'mn') return `${n}-р бүлэг`;
     return `Chapter ${n}`;
   }
 
-  function renderNav(activeId) {
-    const nav = document.getElementById('nav');
+  // ---- header: nav, reading meter, language switch
+  let current = '';
+  function renderHeader(id) {
+    const nav = document.getElementById('site-nav');
+    const isGloss = id === 'glossary';
     nav.innerHTML = '';
-    let part = null;
-    APP.chapters.forEach((ch, i) => {
-      if (ch.part !== part) {
-        part = ch.part;
-        nav.append(h('div', { class: 'nav-part' }, L(APP.PARTS[part])));
-      }
-      const a = h(
-        'a',
-        { href: '#' + ch.id, class: ch.id === activeId ? 'on' : '' },
-        h('span', { class: 'nav-num' }, ch.num != null ? String(ch.num) : '★'),
-        h('span', {}, L(ch.title))
-      );
-      a.addEventListener('click', () => document.body.classList.remove('nav-open'));
+    [['', T.learn, !isGloss], ['glossary', T.glossary, isGloss]].forEach(([href, label, on]) => {
+      const a = h('a', { href: '#' + href }, L(label));
+      if (on) a.setAttribute('aria-current', 'page');
       nav.append(a);
     });
-    document.getElementById('subtitle').textContent = L(T.subtitle);
-    document.querySelectorAll('.lang button').forEach((b) => b.classList.toggle('on', b.dataset.lang === APP.lang));
+    const all = numbered(), done = all.filter((c) => readSet.has(c.id)).length;
+    const hud = document.querySelector('.hud');
+    hud.hidden = false;
+    hud.innerHTML = `<span class="hud-label">${L(T.read)}</span><span class="hud-count">${done}/${all.length}</span><span class="hud-bar"><span style="width:${(done / all.length) * 100}%"></span></span>`;
+    hud.title = `${L(T.read)}: ${done} / ${all.length}`;
+    document.querySelectorAll('.lang-switch button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === APP.lang)));
+    document.querySelector('.menu-toggle').setAttribute('aria-label', L(T.menu));
     document.documentElement.lang = APP.lang;
   }
 
-  function mount(id, keepScroll) {
-    teardown();
-    let idx = APP.chapters.findIndex((c) => c.id === id);
-    if (idx < 0) idx = 0;
-    const ch = APP.chapters[idx];
-    renderNav(ch.id);
-    const main = document.getElementById('content');
-    const prev = APP.chapters[idx - 1], next = APP.chapters[idx + 1];
-    main.innerHTML = `
-      <header class="ch-head">
-        <div class="ch-kicker">${L(APP.PARTS[ch.part])}${ch.num != null ? ' · ' + chapterLabel(idx) : ''}</div>
-        <h1>${L(ch.title)}</h1>
-        ${ch.lead ? `<p class="lead">${L(ch.lead)}</p>` : ''}
-      </header>
-      <article class="prose">${L(ch.body)}</article>
-      <nav class="pager">
-        ${prev ? `<a href="#${prev.id}" class="prev"><small>← ${L(T.prev)}</small><span>${L(prev.title)}</span></a>` : '<span></span>'}
-        ${next ? `<a href="#${next.id}" class="next"><small>${L(T.next)} →</small><span>${L(next.title)}</span></a>` : '<span></span>'}
-      </nav>`;
-    main.querySelectorAll('[data-w]').forEach((el) => {
+  function mountWidgets(root, ch) {
+    root.querySelectorAll('[data-w]').forEach((el) => {
       const fn = ch.widgets && ch.widgets[el.dataset.w];
       el.classList.add('widget');
       if (!fn) {
@@ -461,7 +484,132 @@
         el.innerHTML = `<pre class="err">${e.stack}</pre>`;
       }
     });
+  }
+
+  // ---- home page
+  function renderHome(main) {
+    document.body.dataset.page = 'home';
+    const all = numbered();
+    const firstUnread = all.find((c) => !readSet.has(c.id));
+    const resume = readSet.size && firstUnread ? firstUnread : null;
+    const card = (ch) => `<li class="chapter${readSet.has(ch.id) ? ' is-read' : ''}">
+        <div class="chapter-top"><span class="chapter-number">${ch.num != null ? String(ch.num).padStart(2, '0') : '★'}</span>${readSet.has(ch.id) ? `<span class="read-mark">✓ ${L(T.readMark)}</span>` : ''}</div>
+        <h3><a href="#${ch.id}">${L(ch.title)}</a></h3>
+        <p>${L(ch.blurb || ch.lead)}</p></li>`;
+    const parts = [1, 2, 3].map((p) => {
+      const list = APP.chapters.filter((c) => c.part === p);
+      return `<section class="part"><h2>${L(APP.PARTS[p])}</h2><ol class="chapters">${list.map(card).join('')}</ol></section>`;
+    });
+    main.innerHTML = `
+      <section class="hero">
+        <div>
+          <p class="eyebrow">${L(HOME.eyebrow(all.length))}</p>
+          <h1>${L(HOME.title)}</h1>
+          <p class="tagline">${L(HOME.tagline)}</p>
+          <p class="hero-actions">
+            <a class="button primary" href="#${(resume || all[0]).id}">${resume ? `${L(HOME.cont)}: ${L(resume.title)}` : L(HOME.start)} →</a>
+            <a class="button" href="#render">${L(HOME.blender)}</a>
+            <a class="button" href="#glossary">${L(T.glossary)}</a>
+          </p>
+        </div>
+        <figure class="hero-figure"><div class="fig-slot"></div><figcaption>${L(HOME.hint)}</figcaption></figure>
+      </section>
+      <section class="steps">${HOME.steps.map(([t, d], i) => `<div><span class="step-n">${i + 1}</span><h2>${L(t)}</h2><p>${L(d)}</p></div>`).join('')}</section>
+      ${parts.join('')}`;
+    APP.figure(main.querySelector('.fig-slot'), 'hero', 1.4);
+    document.title = '2D → 3D';
+  }
+
+  // ---- a chapter page: course list | article | on this page
+  const wide = (px) => matchMedia(`(min-width: ${px}px)`).matches;
+  function renderChapter(main, ch) {
+    const idx = APP.chapters.indexOf(ch);
+    const prev = APP.chapters[idx - 1], next = APP.chapters[idx + 1];
+    const isGloss = ch.id === 'glossary';
+    document.body.dataset.page = isGloss ? 'glossary' : 'chapter';
+    const kicker = `${L(APP.PARTS[ch.part])}${ch.num != null ? ' · ' + chapterLabel(ch) : ''}`;
+    const head = `<header class="chapter-head with-figure">
+        <div><p class="eyebrow">${kicker}</p><h1>${L(ch.title)}</h1>${ch.lead ? `<p class="lead">${L(ch.lead)}</p>` : ''}</div>
+        <div class="fig-slot"></div></header>`;
+    const pagerLink = (c, cls, label) => (c ? `<a class="pager-link ${cls}" href="#${c.id}"><span class="muted">${label}</span>${c.num != null ? chapterLabel(c) + ': ' : ''}${L(c.title)}</a>` : '<span></span>');
+    const pager = `<nav class="pager">${pagerLink(prev, 'prev', '← ' + L(T.prev))}${pagerLink(next, 'next', L(T.next) + ' →')}</nav>`;
+    if (isGloss) {
+      main.innerHTML = `<article class="page-wide">${head}<div class="prose">${L(ch.body)}</div></article>`;
+    } else {
+      let part = null;
+      const items = APP.chapters
+        .map((c) => {
+          let s = '';
+          if (c.part !== part) {
+            part = c.part;
+            s += `<li class="part-label">${L(APP.PARTS[part]).split('·')[0].trim()}</li>`;
+          }
+          return s + `<li><a href="#${c.id}"${c === ch ? ' aria-current="page"' : ''}><span class="num">${c.num != null ? c.num : '★'}</span><span>${L(c.title)}</span>${readSet.has(c.id) ? '<span class="tick" aria-label="read">✓</span>' : ''}</a></li>`;
+        })
+        .join('');
+      main.innerHTML = `<div class="doc-layout">
+        <nav class="course-nav"><details${wide(1281) ? ' open' : ''}><summary class="side-title">${L(T.course)}<span class="here"> · ${ch.num != null ? ch.num + ' ' : ''}${L(ch.title)}</span></summary><ol>${items}</ol></details></nav>
+        <article class="chapter-page">${head}<div class="prose">${L(ch.body)}</div>${pager}</article>
+        <aside class="toc"><details${wide(901) ? ' open' : ''}><summary class="side-title">${L(T.onPage)}</summary><ol></ol><p class="toc-top"><a href="#${ch.id}">↑ ${L(T.top)}</a></p></details></aside>
+      </div>`;
+      buildToc(main);
+      // the side lists only fold on smaller screens
+      main.querySelectorAll('.course-nav summary, .toc summary').forEach((s) =>
+        s.addEventListener('click', (e) => {
+          const lim = s.closest('.toc') ? 901 : 1281;
+          if (wide(lim)) e.preventDefault();
+        })
+      );
+      const io2 = new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && markRead(ch.id));
+      io2.observe(main.querySelector('.pager'));
+      destroyers.push(() => io2.disconnect());
+    }
+    APP.figure(main.querySelector('.fig-slot'), ch.id, 1.3);
+    mountWidgets(main, ch);
     document.title = `${L(ch.title)} · 2D → 3D`;
+  }
+
+  function buildToc(main) {
+    const ol = main.querySelector('.toc ol');
+    const hs = [...main.querySelectorAll('.prose h2')];
+    hs.forEach((hd, i) => {
+      hd.id = 's' + (i + 1);
+      const a = h('a', { href: '#' + hd.id }, hd.textContent);
+      a.addEventListener('click', (e) => {
+        e.preventDefault();
+        hd.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+        if (!wide(901)) main.querySelector('.toc details').open = false;
+      });
+      ol.append(h('li', {}, a));
+    });
+    main.querySelector('.toc-top a').addEventListener('click', (e) => {
+      e.preventDefault();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+    const links = [...ol.querySelectorAll('a')];
+    let raf = 0;
+    const spy = () => {
+      raf = 0;
+      const y = 90;
+      let k = -1;
+      hs.forEach((hd, i) => hd.getBoundingClientRect().top < y + 10 && (k = i));
+      links.forEach((a, i) => a.classList.toggle('active', i === k));
+    };
+    const onScroll = () => raf || (raf = requestAnimationFrame(spy));
+    window.addEventListener('scroll', onScroll, { passive: true });
+    destroyers.push(() => window.removeEventListener('scroll', onScroll));
+    spy();
+  }
+
+  function mount(id, keepScroll) {
+    teardown();
+    const main = document.getElementById('app');
+    const ch = APP.chapters.find((c) => c.id === id);
+    current = ch ? ch.id : '';
+    renderHeader(current);
+    document.querySelector('.site-header').removeAttribute('data-menu-open');
+    if (!ch) renderHome(main);
+    else renderChapter(main, ch);
     if (!keepScroll) window.scrollTo(0, 0);
   }
 
@@ -469,21 +617,34 @@
     if (lang === APP.lang) return;
     const y = window.scrollY / Math.max(1, document.body.scrollHeight);
     APP.lang = lang;
-    try { localStorage.setItem('h3-lang', lang); } catch (e) {}
-    mount(currentId(), true);
+    try {
+      localStorage.setItem('h3-lang', lang);
+    } catch (e) {}
+    mount(current, true);
     window.scrollTo(0, y * document.body.scrollHeight);
   };
 
-  const currentId = () => location.hash.replace(/^#\/?/, '') || APP.chapters[0].id;
+  const currentId = () => location.hash.replace(/^#\/?/, '');
 
   APP.start = () => {
-    const lang = document.querySelector('.lang');
-    APP.LANGS.forEach(([code, short, full]) => {
-      const b = h('button', { type: 'button', title: full, 'data-lang': code }, short);
+    const sw = document.querySelector('.lang-switch');
+    [['en', 'EN', 'English'], ['mn', 'МН', 'Монгол'], ['ja', '日本', '日本語']].forEach(([code, short, full]) => {
+      const b = h('button', { type: 'button', title: full, lang: code, 'data-lang': code }, short);
       b.addEventListener('click', () => APP.setLang(code));
-      lang.append(b);
+      sw.append(b);
     });
-    document.getElementById('menu').addEventListener('click', () => document.body.classList.toggle('nav-open'));
+    const header = document.querySelector('.site-header');
+    const toggle = document.querySelector('.menu-toggle');
+    toggle.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const open = !header.hasAttribute('data-menu-open');
+      header.toggleAttribute('data-menu-open', open);
+      toggle.setAttribute('aria-expanded', String(open));
+    });
+    document.addEventListener('click', (e) => !header.contains(e.target) && header.removeAttribute('data-menu-open'));
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') header.removeAttribute('data-menu-open');
+    });
     window.addEventListener('hashchange', () => mount(currentId()));
     mount(currentId());
   };
