@@ -361,6 +361,86 @@
         }
       },
     },
+    // a Bézier curve with its handles, and the profile rings swept along it
+    curves: {
+      cam: { dist: 5.4, yaw: -0.7, pitch: 0.42, target: [0, 0, 0.8] },
+      spin: 0.08,
+      draw(v) {
+        const P = [[-2.2, -0.6, 0.2], [-1.2, 1.6, 0.4], [0.9, -1.8, 1.6], [2.1, 0.8, 1.2]];
+        const bz = (t) => P[0].map((_, k) => (1 - t) ** 3 * P[0][k] + 3 * (1 - t) ** 2 * t * P[1][k] + 3 * (1 - t) * t * t * P[2][k] + t ** 3 * P[3][k]);
+        v.line(P[0], P[1], MID, 1, [3, 3]);
+        v.line(P[2], P[3], MID, 1, [3, 3]);
+        let prev = bz(0), pn = [0, 0, 1];
+        for (let i = 1; i <= 48; i++) {
+          const p = bz(i / 48);
+          v.line(prev, p, ACC, 2);
+          if (i % 4 === 0) {
+            const T = V3.norm(V3.sub(p, prev));
+            const n = V3.norm(V3.sub(pn, V3.scale(T, V3.dot(pn, T))));
+            pn = n;
+            ring(v, p, 0.28, n, V3.cross(T, n), HI, 0.9, 20);
+          }
+          prev = p;
+        }
+        P.forEach((p, i) => v.dot(p, i % 3 ? 3 : 4, i % 3 ? MID : HI));
+      },
+    },
+    // a box of fog with a beam that fades as it crosses
+    volumes: {
+      cam: { dist: 7.4, yaw: -0.6, pitch: 0.38, target: [0, 0, 0] },
+      spin: 0.07,
+      draw(v) {
+        const b = cube.v.map((p) => V3.scale(p, 1.1));
+        edges(cube, b, v, MID, 1);
+        for (let i = 0; i < 260; i++) {
+          const p = [Noise.hash3(i, 1, 0) * 2.2 - 1.1, Noise.hash3(i, 2, 0) * 2.2 - 1.1, Noise.hash3(i, 3, 0) * 2.2 - 1.1];
+          if (Noise.fbm(p[0] * 1.2, p[1] * 1.2, p[2] * 1.2, 2) > 0.05) v.dot(p, 1.2, 'rgba(217,221,226,.55)');
+        }
+        const A = [-2.6, 0, 0.2], B = [2.6, 0, 0.2];
+        for (let i = 0; i < 26; i++) {
+          const t0 = i / 26, t1 = (i + 1) / 26, x = -2.6 + 5.2 * t0;
+          const T = x < -1.1 ? 1 : Math.exp(-1.1 * (Math.min(x, 1.1) + 1.1));
+          v.line(lerp3(A, B, t0), lerp3(A, B, t1), `rgba(255,166,77,${0.15 + 0.85 * T})`, 2.4);
+        }
+      },
+    },
+    // render passes as stacked layers, the top one a picture
+    compositing: {
+      cam: { dist: 7.6, yaw: -0.95, pitch: 0.3, target: [0, 0, 0.1] },
+      spin: 0.07,
+      draw(v) {
+        const card = (y, z) => [[-1.5, y, z - 1], [1.5, y, z - 1], [1.5, y, z + 1], [-1.5, y, z + 1]];
+        [[1.4, -0.3, MID], [0.7, -0.15, MID], [0, 0, MID], [-0.7, 0.15, ACC]].forEach(([y, z, col], i) => {
+          v.poly(card(y, z), '#14161a', col, i === 3 ? 1.4 : 1);
+          if (i === 3) ring(v, [0, y, z], 0.55, [1, 0, 0], [0, 0, 1], HI, 1.2, 40);
+          else v.line([-1.2, y, z - 0.7 + i * 0.35], [1.2, y, z - 0.7 + i * 0.35], LO, 1);
+        });
+        v.line([1.5, 1.4, 0.7], [1.5, -0.7, 1.15], MID, 1, [3, 3]);
+        v.line([-1.5, 1.4, -1.3], [-1.5, -0.7, -0.85], MID, 1, [3, 3]);
+      },
+    },
+    // a long IK chain curling to a target, with a pole
+    rigdeep: {
+      cam: { dist: 4.3, yaw: -0.5, pitch: 0.3, target: [-0.1, 0, 1.25] },
+      spin: 0.08,
+      draw(v, t) {
+        const B = [-1.3, 0, 0.1], T = [0.9, 0.5 * Math.sin(t * 0.6), 1.5 + 0.25 * Math.sin(t * 0.8)], Pole = [-0.6, 0, 2.2], n = 4, L = 0.72;
+        // FABRIK, a few rounds, from an arc bent towards the pole
+        let pts = [];
+        for (let i = 0; i <= n; i++) pts.push([B[0] + 0.5 * i, 0, B[2] + Math.sin((i / n) * Math.PI) * 1.0 + 0.3 * i]);
+        for (let it = 0; it < 10; it++) {
+          pts[n] = T;
+          for (let i = n - 1; i >= 0; i--) pts[i] = add(pts[i + 1], V3.scale(V3.norm(V3.sub(pts[i], pts[i + 1])), L));
+          pts[0] = B;
+          for (let i = 0; i < n; i++) pts[i + 1] = add(pts[i], V3.scale(V3.norm(V3.sub(pts[i + 1], pts[i])), L));
+        }
+        ring(v, B, 0.3, [1, 0, 0], [0, 1, 0], LO, 1, 24);
+        for (let i = 0; i < n; i++) bone(v, pts[i], pts[i + 1], i === n - 1 ? ACC : HI);
+        ring(v, T, 0.16, [1, 0, 0], [0, 0, 1], ACC, 1.2, 24);
+        v.dot(Pole, 4, MID);
+        v.line(Pole, pts[2], LO, 1, [3, 3]);
+      },
+    },
     glossary: {
       cam: { dist: 6, yaw: -1.2, pitch: 0.75 },
       draw(v) {

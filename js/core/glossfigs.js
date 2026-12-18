@@ -1147,6 +1147,252 @@
     return panel(6, false, 4) + panel(84, true, 9) + tx([41, 92], 'Random', 'tm') + tx([119, 92], 'Poisson Disk', 'ta');
   };
 
+  // ---- Part IV: curves
+  const cub = (P, t) => [0, 1].map((k) => (1 - t) ** 3 * P[0][k] + 3 * (1 - t) ** 2 * t * P[1][k] + 3 * (1 - t) * t * t * P[2][k] + t ** 3 * P[3][k]);
+  const cubPts = (P, n = 40) => Array.from({ length: n + 1 }, (_, i) => cub(P, i / n));
+  F['Bézier curve / handles'] = () => {
+    const K0 = [12, 74], H0 = [22, 26], H1l = [52, 20], K1 = [80, 44], H1r = [108, 68], H2 = [140, 84], K2 = [150, 36];
+    let s = pl([K0, H0], 'm') + pl([H1l, K1, H1r], 'm') + pl([H2, K2], 'm');
+    s += pl(cubPts([K0, H0, H1l, K1]), 'a w2') + pl(cubPts([K1, H1r, H2, K2]), 'a w2');
+    for (const p of [H0, H1l, H1r, H2]) s += circ(p, 2.6, 'fb h');
+    for (const p of [K0, K1, K2]) s += dot(p, 3.4, 'fh');
+    return s + tx([80, 94], 'Aligned · 180°', 'sm');
+  };
+  F['de Casteljau algorithm'] = () => {
+    const P = [[12, 84], [34, 14], [118, 12], [150, 80]], t = 0.4;
+    const A = [0, 1, 2].map((i) => lerp2(P[i], P[i + 1], t)), B = [0, 1].map((i) => lerp2(A[i], A[i + 1], t)), Q = lerp2(B[0], B[1], t);
+    let s = pl(P, 'l ds') + pl(cubPts(P), 'a w2') + pl(A, 'v') + pl(B, 'z w2');
+    s += A.map((p) => dot(p, 2.4, 'fm')).join('') + B.map((p) => dot(p, 2.4, 'fz')).join('') + P.map((p) => circ(p, 2.8, 'fb h')).join('') + dot(Q, 3.8, 'fA');
+    return s + tx([80, 96], 't = 0.4', 'sm');
+  };
+  F['Continuity (G0 / G1 / G2)'] = () => {
+    let s = '';
+    const y = 62;
+    // G0: a corner
+    s += pl([[8, y], [30, y], [50, y - 30]], 'h') + dot([30, y], 2.6, 'fA');
+    // G1: straight line into a tight arc (same tangent, curvature jumps)
+    s += pl([[56, y], [78, y]], 'h') + pd(`M78 ${y}A20 20 0 0 0 98 ${y - 20}`, 'h') + circ([78, y - 20], 20, 'l ds') + dot([78, y], 2.6, 'fA');
+    // G2: a smooth S with an even comb
+    const P = [[108, y], [128, y], [134, y - 30], [154, y - 30]];
+    s += pl(cubPts(P), 'h') + dot([131, y - 15], 2.6, 'fA');
+    return s + tx([29, 88], 'G0', 'tm') + tx([80, 88], 'G1', 'tm') + tx([131, 88], 'G2', 'ta');
+  };
+  F['NURBS'] = () => {
+    const P = [[10, 74], [30, 22], [62, 70], [96, 18], [128, 70], [150, 30]], Wt = [1, 1, 1, 4, 1, 1], k = 4, n = P.length;
+    const U = [];
+    for (let i = 0; i < n + k; i++) U.push(clamp(i - k + 1, 0, n - k + 1));
+    const N = (i, kk, u) => {
+      if (kk === 1) return (U[i] <= u && u < U[i + 1]) || (u >= U[U.length - 1] && U[i] < U[i + 1] && U[i + 1] === U[U.length - 1]) ? 1 : 0;
+      const d1 = U[i + kk - 1] - U[i], d2 = U[i + kk] - U[i + 1];
+      return (d1 ? ((u - U[i]) / d1) * N(i, kk - 1, u) : 0) + (d2 ? ((U[i + kk] - u) / d2) * N(i + 1, kk - 1, u) : 0);
+    };
+    const pts = [];
+    for (let s2 = 0; s2 <= 60; s2++) {
+      const u = (s2 / 60) * (n - k + 1);
+      let x = 0, y = 0, d = 0;
+      for (let i = 0; i < n; i++) {
+        const b = N(i, k, u) * Wt[i];
+        x += b * P[i][0];
+        y += b * P[i][1];
+        d += b;
+      }
+      if (d) pts.push([x / d, y / d]);
+    }
+    let s = pl(P, 'l ds') + pl(pts, 'a w2');
+    P.forEach((p, i) => (s += i === 3 ? dot(p, 4.5, 'fA') + tx([p[0] + 8, p[1] + 3], 'w = 4', 'ta sm', 'start') : circ(p, 2.6, 'fb h')));
+    return s;
+  };
+  F['Bevel / twist method'] = () => {
+    // a flat ribbon swept along the curve: Tilt turns it 180° over its length
+    const P = cam({ s: 25, cx: 80, cy: 48, yaw: -0.25, pitch: 0.5 }), N = 40;
+    const path = (t) => [-2.8 + 5.6 * t, 0.8 * Math.sin(2 * Math.PI * t), 0];
+    const pts = [], fr = [];
+    for (let i = 0; i <= N; i++) pts.push(path(i / N));
+    for (let i = 0; i <= N; i++) {
+      const T = V3.norm(V3.sub(pts[Math.min(N, i + 1)], pts[Math.max(0, i - 1)]));
+      const n = [0, 0, 1], b = V3.cross(T, n), tw = (i / N) * Math.PI;
+      fr.push(A3(S3(n, Math.cos(tw) * 0.45), S3(b, Math.sin(tw) * 0.45)));
+    }
+    let s = '';
+    for (let i = 0; i < N; i++) {
+      const q = [A3(pts[i], fr[i]), A3(pts[i + 1], fr[i + 1]), A3(pts[i + 1], S3(fr[i + 1], -1)), A3(pts[i], S3(fr[i], -1))];
+      s += P.l3(q, (i >> 2) % 2 ? 'fb l' : 'fm l', true);
+    }
+    for (const i of [0, N / 2, N]) s += P.l3([A3(pts[i], fr[i]), A3(pts[i], S3(fr[i], -1))], 'a w2');
+    return s + P.l3(pts, 'a ds') + tx([8, 94], '0°', 'ta sm') + tx([152, 94], 'tilt 180°', 'ta sm', 'end');
+  };
+
+  // ---- Part IV: volumes
+  F['Volume / participating medium'] = () => {
+    const P = cam({ s: 22, cx: 80, cy: 54 }), R = rng(21);
+    let s = solid(P, CUBE, { cls: 'l', back: 'l ds' });
+    for (let i = 0; i < 140; i++) {
+      const p = [R() * 2 - 1, R() * 2 - 1, R() * 2 - 1];
+      if (Noise.fbm(p[0] * 1.4 + 3, p[1] * 1.4, p[2] * 1.4, 2) > -0.02) s += dot(P(p), 0.9 + R() * 0.8, R() < 0.25 ? 'fA' : 'fh');
+    }
+    return s + arrow([4, 30], [40, 42], 'a', 4);
+  };
+  F['Beer–Lambert law'] = () => {
+    let s = cells(24, 18, 28, 1, 4, 14, 0, (u) => rgb(mix(BG, ORA, 0.12 + 0.88 * Math.exp(-2.6 * u))));
+    s += rect(24, 18, 112, 14, 'm') + pl([[6, 25], [24, 25]], 'a w2') + pl([[136, 25], [154, 25]], 'a w0');
+    const pts = Array.from({ length: 41 }, (_, i) => [24 + (112 * i) / 40, 86 - 42 * Math.exp(-2.6 * (i / 40))]);
+    s += axes(24, 42, 140, 86) + pl(pts, 'a w2') + pl([[24 + 112 * (Math.LN2 / 2.6), 86], [24 + 112 * (Math.LN2 / 2.6), 65]], 'l ds');
+    return s + tx([140, 60], 'e^−σd', 'ta', 'end') + tx([24 + 112 * (Math.LN2 / 2.6), 96], '½', 'sm');
+  };
+  F['Ray marching'] = () => {
+    let s = '';
+    for (const [r, o] of [[30, 0.08], [22, 0.1], [14, 0.14], [7, 0.2]]) s += `<ellipse cx="88" cy="52" rx="${r * 1.6}" ry="${r}" fill="rgba(200,215,235,${o})"/>`;
+    s += arrow([8, 52], [154, 52], 'a', 5);
+    for (let i = 0; i < 9; i++) {
+      const x = 22 + i * 15;
+      s += dot([x, 52], 2.4, 'fh') + pl([[x, 46], [x, 58]], 'l w0');
+    }
+    return s + pd('M22 66v4h15v-4', 'm w0') + tx([29.5, 80], 'Δs', 'tm');
+  };
+  F['Phase function / anisotropy'] = () => {
+    const c = [64, 52], g = 0.6, hgf = (ct) => (1 - g * g) / Math.pow(1 + g * g - 2 * g * ct, 1.5), mx = hgf(1);
+    const lobe = Array.from({ length: 73 }, (_, i) => {
+      const a = (i / 72) * 2 * Math.PI;
+      return polar(c, (hgf(Math.cos(a)) / mx) * 70, a);
+    });
+    return circ(c, 16, 'l ds') + pl(lobe, 'fa a', true) + arrow([4, 52], [c[0] - 4, 52], 'h w2', 5) + dot(c, 2.6, 'fh') + tx([150, 92], 'g = 0.6', 'ta', 'end') + tx([c[0] - 18, 30], 'g = 0', 'sm', 'end');
+  };
+  F['Subsurface scattering (SSS)'] = () => {
+    let s = rect(4, 26, 152, 70, 'fl') + pl([[4, 26], [156, 26]], 'h') + arrow([80, 2], [80, 24], 'a w2', 5);
+    const run = (seed, sc) => {
+      const R = rng(seed), pts = [[80, 26]];
+      let p = [80, 26 + sc];
+      for (let i = 0; i < 40; i++) {
+        pts.push(p.slice());
+        const a = R() * 2 * Math.PI;
+        p = [p[0] + Math.cos(a) * sc, Math.min(92, p[1] + Math.sin(a) * sc)];
+        if (p[1] < 26) return { pts: pts.concat([[p[0], 26]]), x: p[0] };
+      }
+      return null;
+    };
+    const walk = (sc, want, cls) => {
+      // pick the seed whose exit lands near the wanted distance: a typical walk, drawn legibly
+      let best = null, bd = 1e9;
+      for (let seed = 1; seed < 3000; seed++) {
+        const w = run(seed, sc);
+        if (!w || w.pts.length < 6 || w.x < 8 || w.x > 152) continue;
+        const deep = Math.max(...w.pts.map((q) => q[1])) - 26;
+        const d = Math.abs(Math.abs(w.x - 80) - want) + 2 * Math.abs(deep - want * 0.7) + (Math.sign(w.x - 80) === (want > 20 ? 1 : -1) ? 0 : 50);
+        if (d < bd) (bd = d), (best = w);
+      }
+      return pl(best.pts, cls) + dot([best.x, 26], 2.6, cls === 'x' ? 'fx' : cls === 'y' ? 'fy' : 'fz');
+    };
+    return s + walk(9, 55, 'x') + walk(6, 26, 'y') + walk(4, 12, 'z');
+  };
+
+  // ---- Part IV: compositing
+  F['Render pass / AOV'] = () => {
+    const ball = (x, y, f) => `<circle cx="${x}" cy="${y}" r="8" fill="${f}"/>`;
+    let s = '';
+    const items = [[6, 'rgb(200,120,60)', 'Diff'], [44, 'rgb(90,90,90)', 'Gloss'], [82, 'rgb(40,40,40)', 'Emit']];
+    items.forEach(([x, f, lab], i) => {
+      s += rect(x, 30, 30, 30, 'fl', 2) + rect(x, 30, 30, 30, 'm', 2) + ball(x + 15, 45, f) + tx([x + 15, 72], lab, 'sm');
+      s += tx([x + 34.5, 49], i < 2 ? '+' : '=', 'th');
+    });
+    s += rect(122, 26, 34, 38, 'fl', 2) + rect(122, 26, 34, 38, 'a', 2) + `<circle cx="139" cy="45" r="10" fill="rgb(255,170,90)"/>` + `<circle cx="135" cy="41" r="2.5" fill="#fff"/>`;
+    return s + tx([139, 76], 'Combined', 'ta sm');
+  };
+  F['Compositor'] = () => {
+    let s = nodeBox(4, 24, 44, 52, 'Render', 'rgba(220,90,90,0.35)') + nodeBox(60, 30, 42, 40, 'Glare', HDR.conv) + nodeBox(114, 30, 42, 30, 'Comp.', 'rgba(220,90,90,0.35)');
+    s += link([48, 44], [60, 48], SK.c) + link([48, 56], [60, 60], SK.f) + link([102, 48], [114, 48], SK.c);
+    s += sock([48, 44], SK.c) + sock([48, 56], SK.f) + sock([48, 68], SK.f) + sock([60, 48], SK.c) + sock([60, 60], SK.f) + sock([102, 48], SK.c) + sock([114, 48], SK.c);
+    return s + tx([44, 46.5], 'Img', 'sm', 'end') + tx([44, 58.5], 'α', 'sm', 'end') + tx([44, 70.5], 'Z', 'sm', 'end');
+  };
+  F['Alpha / premultiplied'] = () => {
+    let s = cells(6, 10, 10, 8, 8, 8, 0, (u, v, i, j) => ((i + j) % 2 ? rgb(mix(BG, GRY, 0.28)) : rgb(mix(BG, GRY, 0.12))));
+    for (const [r, o] of [[28, 0.12], [24, 0.28], [20, 0.6], [17, 1]]) s += `<circle cx="46" cy="42" r="${r}" fill="rgba(255,166,77,${o})"/>`;
+    s += rect(98, 14, 58, 16, 'fl', 2) + tx([127, 25], 'C + (1−α)·B', 'ta sm');
+    s += cells(98, 40, 18, 1, 3.2, 10, 0, (u) => rgb(mix(BG, WHT, smoothstep(clamp((u - 0.2) / 0.6, 0, 1)))));
+    return s + rect(98, 40, 57.6, 10, 'm') + tx([98, 62], 'α 0', 'sm', 'start') + tx([156, 62], '1', 'sm', 'end');
+  };
+  F['Mist / Z pass'] = () => {
+    let s = cells(6, 12, 30, 1, 4.9, 60, 0, (u) => rgb(mix(BG, WHT, 0.08 + 0.85 * u)));
+    [[20, 50], [56, 34], [92, 24], [128, 16]].forEach(([x, h], i) => (s += rect(x, 72 - h, h * 0.35, h, i === 0 ? 'fb a' : 'fb h', 1)));
+    return s + pl([[6, 72], [153, 72]], 'm') + arrow([10, 88], [150, 88], 'm', 4) + tx([80, 98], 'Z →', 'sm');
+  };
+  F['Glare / bloom'] = () => {
+    let s = rect(4, 6, 152, 88, 'fb', 3);
+    for (const [x, y, r] of [[40, 40, 1], [104, 58, 0.8], [130, 24, 0.6]]) {
+      for (const [rr, o] of [[22, 0.06], [14, 0.12], [8, 0.25]]) s += `<circle cx="${x}" cy="${y}" r="${rr * r}" fill="rgba(255,200,130,${o})"/>`;
+      for (let k = 0; k < 4; k++) {
+        const a = (k * Math.PI) / 4 + 0.3;
+        s += pl([polar([x, y], 30 * r, a), polar([x, y], -30 * r, a)], 'a w0');
+      }
+      s += `<circle cx="${x}" cy="${y}" r="${3 * r}" fill="#fff"/>`;
+    }
+    return s;
+  };
+  F['Cryptomatte'] = () => {
+    const P = cam({ s: 18, cx: 80, cy: 56 });
+    let s = solid(P, CUBE, { fill: () => 'rgb(120,70,160)', xf: (p) => A3(S3(p, 0.7), [-1.4, 0.6, 0]), sw: 0.3 });
+    s += solid(P, sph20, { fill: () => 'rgb(60,150,110)', xf: (p) => A3(S3(p, 0.8), [0.2, -0.4, 0]), stroke: 'var(--accent)', sw: 0.4 });
+    s += solid(P, CUBE, { fill: () => 'rgb(170,120,50)', xf: (p) => A3([p[0] * 0.5, p[1] * 0.5, p[2] * 1.1], [1.6, 0.8, 0.2]), sw: 0.3 });
+    return s + pl([[100, 66], [100, 80], [104, 76], [108, 84], [110, 83], [106, 75], [111, 75]], 'fh h', true);
+  };
+
+  // ---- Part IV: rigging
+  F['IK chain (FABRIK / CCD)'] = () => {
+    const T = [140, 30], n = 5, Lb = 26;
+    let pts = Array.from({ length: n + 1 }, (_, i) => [16 + i * 20, 82 - Math.sin((i / n) * Math.PI) * 18]);
+    let s = pl(pts, 'z w0 ds');
+    for (let it = 0; it < 6; it++) {
+      pts[n] = T;
+      for (let i = n - 1; i >= 0; i--) {
+        const d = [pts[i][0] - pts[i + 1][0], pts[i][1] - pts[i + 1][1]], l = Math.hypot(...d);
+        pts[i] = [pts[i + 1][0] + (d[0] / l) * Lb, pts[i + 1][1] + (d[1] / l) * Lb];
+      }
+      pts[0] = [16, 82];
+      for (let i = 0; i < n; i++) {
+        const d = [pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]], l = Math.hypot(...d);
+        pts[i + 1] = [pts[i][0] + (d[0] / l) * Lb, pts[i][1] + (d[1] / l) * Lb];
+      }
+      if (it === 0) s += pl(pts, 'z w0');
+    }
+    for (let i = 0; i < n; i++) s += bone2(pts[i], pts[i + 1], i === n - 1 ? 'a' : 'h');
+    return s + circ(T, 6, 'a') + dot(T, 2, 'fA');
+  };
+  F['Pole target'] = () => {
+    const hip = [40, 12], foot = [52, 90], knee = [70, 50], knee2 = [22, 52];
+    let s = pl([hip, knee2, foot], 'l ds');
+    s += bone2(hip, knee, 'h') + bone2(knee, foot, 'h');
+    s += pl([knee, [132, 46]], 'v ds') + dot([132, 46], 5, 'fh') + circ([132, 46], 5, 'v') + tx([132, 64], 'pole', 'sm');
+    return s + circ(foot, 5, 'a');
+  };
+  F['Constraint stack / influence'] = () => {
+    let s = '';
+    ['Damped Track', 'Limit Rotation', 'Copy Location'].forEach((name, i) => {
+      const y = 12 + i * 28;
+      s += rect(8, y, 112, 22, 'fl', 3) + rect(8, y, 112, 22, i === 0 ? 'a' : 'm', 3) + tx([14, y + 9], name, 'th sm', 'start');
+      const inf = [1, 0.6, 0.3][i];
+      s += rect(14, y + 13, 100, 4, 'fb', 1) + rect(14, y + 13, 100 * inf, 4, i === 0 ? 'fA' : 'fm', 1);
+    });
+    return s + arrow([138, 14], [138, 86], 'm', 5) + tx([148, 52], '1→3', 'sm');
+  };
+  F['Driver'] = () => {
+    let s = bone2([6, 80], [40, 80], 'h') + bone2([40, 80], [60, 42], 'a') + arc([40, 80], 12, 0, 1.08, 'y w2');
+    s += arrow([64, 58], [74, 58], 'm', 3.5) + axes(80, 18, 124, 82);
+    s += pl([[80, 82], [92, 82], [114, 28], [124, 28]], 'z w2') + dot([102, 57], 3.2, 'fy');
+    s += arrow([128, 58], [136, 58], 'm', 3.5) + rect(140, 18, 14, 64, 'fl', 2) + rect(140, 44, 14, 38, 'fA', 2);
+    return s + tx([102, 94], 'f(var)', 'sm') + tx([20, 94], 'var', 'ty sm');
+  };
+  F['Corrective shape key'] = () => {
+    // the same arm as chapter 20's widget: linear blend skinning, with and without the sculpted fix
+    const xs = Array.from({ length: 31 }, (_, i) => -2.2 + (4.4 * i) / 30);
+    const th = (x) => 0.42 + 0.06 * Math.exp(-(((x + 1.1) / 0.6) ** 2)) - 0.1 * clamp((x - 0.4) / 1.8, 0, 1);
+    const wgt = (x) => { const t = clamp((x + 0.45) / 0.9, 0, 1); return t * t * (3 - 2 * t); };
+    const dl = (p, top) => (top ? [-0.11 * Math.exp(-(((p[0] - 0.25) / 0.35) ** 2)), 0.17 * Math.exp(-(((p[0] - 0.05) / 0.45) ** 2)) + 0.1 * Math.exp(-(((p[0] + 1.0) / 0.45) ** 2))] : [0.03 * Math.exp(-((p[0] / 0.4) ** 2)), -0.06 * Math.exp(-((p[0] / 0.35) ** 2))]);
+    const a = 125 * D2R, sk = (p) => { const w2 = wgt(p[0]), q = [p[0] * Math.cos(a) - p[1] * Math.sin(a), p[0] * Math.sin(a) + p[1] * Math.cos(a)]; return [p[0] + (q[0] - p[0]) * w2, p[1] + (q[1] - p[1]) * w2]; };
+    const out = (k) => xs.map((x) => [x, th(x)]).map((p) => sk([p[0] + dl(p, true)[0] * k * 1.6, p[1] + dl(p, true)[1] * k * 1.6])).concat(xs.map((x) => [x, -th(x) * 0.95]).reverse().map((p) => sk([p[0] + dl(p, false)[0] * k, p[1] + dl(p, false)[1] * k])));
+    const S = (p) => [112 + p[0] * 30, 80 - p[1] * 30];
+    let s = pl(out(1).map(S), 'fa a', true) + pl(out(0).map(S), 'x ds', true);
+    s += bone2(S([-2.1, 0]), S([0, 0]), 'h') + bone2(S([0, 0]), S([2.1 * Math.cos(a), 2.1 * Math.sin(a)]), 'h');
+    return s + tx([156, 84], '+ fix', 'ta', 'end') + tx([156, 96], 'skin only', 'tx sm', 'end');
+  };
   // ------------------------------------------------------------------ public
   const cache = {};
   APP.glossFig = (key) => {

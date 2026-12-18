@@ -17,7 +17,8 @@
     1: { en: 'Part I · From 3D points to 2D pixels', mn: 'I хэсэг · 3D цэгээс 2D пиксел хүртэл', ja: '第1部・3Dの点から2Dのピクセルへ' },
     2: { en: 'Part II · How 3D software works', mn: 'II хэсэг · 3D программ хэрхэн ажилладаг вэ', ja: '第2部・3Dソフトのしくみ' },
     3: { en: 'Part III · Deeper into Blender', mn: 'III хэсэг · Blender-ийг гүнзгийрүүлэх', ja: '第3部・Blenderをもっと深く' },
-    4: { en: 'Reference', mn: 'Лавлах', ja: 'リファレンス' },
+    4: { en: 'Part IV · Blender, further', mn: 'IV хэсэг · Blender-ийг цааш нь', ja: '第4部・Blenderをさらに先へ' },
+    5: { en: 'Reference', mn: 'Лавлах', ja: 'リファレンス' },
   };
 
   APP.chapters = [];

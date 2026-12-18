@@ -24,8 +24,11 @@ python3 -m http.server 8000   # then open http://localhost:8000
 | 6 | Camera & the graphics pipeline | 13 | Shader nodes: materials as math |
 | 7 | Normals, light & depth | 14 | Lights, camera & colour (exposure, AgX, depth of field) |
 | 8 | Rasterization & shaders (live WebGL editor) | 15 | Physics & simulation (integrators, cloth, tunnelling) |
-| | | 16 | Geometry Nodes: procedural modeling |
-| | | ★ | Glossary (about 95 terms, each with a drawing) |
+| | **Part IV: Blender, further** | 16 | Geometry Nodes: procedural modeling |
+| 17 | Curves: Bézier & NURBS (de Casteljau, handles, bevel & twist) | | |
+| 18 | Volumes & subsurface scattering (Beer–Lambert, ray marching) | | |
+| 19 | Compositing & render passes (alpha, mist, glare) | | |
+| 20 | Rigging deeper: IK chains, constraints & drivers | ★ | Glossary (about 116 terms, each with a drawing) |
 
 ## How it is built
 
