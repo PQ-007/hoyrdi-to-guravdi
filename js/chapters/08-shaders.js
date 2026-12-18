@@ -441,7 +441,7 @@ ${box('try', 'en', `<ul><li>Load the presets one by one and read the code. In <b
 <p>A CPU has a few powerful cores; a GPU has thousands of simple ones. Every vertex and every pixel can be computed independently, all at the same time. That's why graphics math is written as “one small function applied to everything”: it is perfectly parallel. A 4K frame has 8.3 million pixels. At 60 frames per second, that is about half a billion fragment shader runs every second.</p>
 ${box('blender', 'en', `<ul>
 <li>The <b>Shader Editor</b> (in the <b>Shading</b> workspace) is a visual way to write a fragment shader: each node is a function, each wire is a variable. When EEVEE shows “Compiling shaders”, it is turning your node tree into GLSL code like the code above.</li>
-<li>The viewport, <b>EEVEE</b> and <b>Workbench</b> are rasterizers: they use exactly the pipeline in this chapter. <b>Cycles</b> works differently, by tracing rays (chapter 9), but it reads the same node tree.</li>
+<li>The viewport, <b>EEVEE</b> and <b>Workbench</b> are rasterizers: they use exactly the pipeline in this chapter. <b>Cycles</b> works differently, by tracing rays (chapter {{#render}}), but it reads the same node tree.</li>
 <li>Nodes you can now understand: <b>Texture Coordinate</b> and <b>Geometry</b> (they give attributes such as Normal, Position, UV), <b>Vector Math ▸ Dot Product / Cross Product</b>, <b>Math</b>, <b>Color Ramp</b> (like the toon bands), <b>Shader to RGB</b> (EEVEE only, used for toon looks).</li>
 <li><b>Displacement</b> and <b>Geometry Nodes</b> change positions, similar in spirit to a vertex shader.</li></ul>`)}
 ${box('key', 'en', `<p>Rasterization = find the pixels inside a triangle (edge functions) and blend the corner values (barycentric weights). Vertex shader = per-vertex math (matrices). Fragment shader = per-pixel colour (lighting). The GPU runs millions of them in parallel.</p>`)}`,
@@ -479,7 +479,7 @@ ${box('try', 'mn', `<ul><li>Бэлэн жишээнүүдийг нэг нэгэ�
 <p>CPU цөөн хүчирхэг цөмтэй, GPU олон мянган энгийн цөмтэй. Орой бүр, пиксел бүрийг бие даан, бүгдийг нь зэрэг тооцоолж болно. Тиймээс графикийн математикийг «бүх зүйлд хэрэглэх нэг жижиг функц» хэлбэрээр бичдэг: энэ нь төгс зэрэгцээ. 4K кадр 8.3 сая пикселтэй. Секундэд 60 кадр бол секунд тутамд fragment shader ойролцоогоор хагас тэрбум удаа ажиллана.</p>
 ${box('blender', 'mn', `<ul>
 <li><b>Shader Editor</b> (<b>Shading</b> ажлын орчинд) бол fragment shader бичих дүрслэлийн арга: зангилаа (node) бүр функц, утас бүр хувьсагч. EEVEE «Compiling shaders» гэж харуулахад таны зангилааны модыг дээрхтэй адил GLSL код болгон хувиргаж байна.</li>
-<li>Viewport, <b>EEVEE</b>, <b>Workbench</b> нь растержуулагч: яг энэ бүлгийн дамжлагыг ашигладаг. <b>Cycles</b> өөрөөр, цацраг мөшгөж ажилладаг (9-р бүлэг), гэхдээ ижил зангилааны модыг уншдаг.</li>
+<li>Viewport, <b>EEVEE</b>, <b>Workbench</b> нь растержуулагч: яг энэ бүлгийн дамжлагыг ашигладаг. <b>Cycles</b> өөрөөр, цацраг мөшгөж ажилладаг ({{#render}}-р бүлэг), гэхдээ ижил зангилааны модыг уншдаг.</li>
 <li>Одоо ойлгож чадах зангилаанууд: <b>Texture Coordinate</b> ба <b>Geometry</b> (Normal, Position, UV зэрэг attribute өгнө), <b>Vector Math ▸ Dot Product / Cross Product</b>, <b>Math</b>, <b>Color Ramp</b> (toon туузтай адил), <b>Shader to RGB</b> (зөвхөн EEVEE, toon харагдацад).</li>
 <li><b>Displacement</b> ба <b>Geometry Nodes</b> байрлалыг өөрчилдөг тул санаагаараа vertex shader-тэй төстэй.</li></ul>`)}
 ${box('key', 'mn', `<p>Растержуулалт = гурвалжны доторх пикселүүдийг олох (ирмэгийн функц), булангийн утгуудыг холих (барицентрик жин). Vertex shader = орой бүрийн тооцоо (матриц). Fragment shader = пиксел бүрийн өнгө (гэрэлтүүлэг). GPU тэднийг сая саяар нь зэрэг ажиллуулна.</p>`)}`,
@@ -517,7 +517,7 @@ ${box('try', 'ja', `<ul><li>プリセットを1つずつ読み込んで、コー
 <p>CPUには強力なコアが少しだけ、GPUには単純なコアが何千もあります。頂点もピクセルも、それぞれ独立に、すべて同時に計算できます。だからグラフィックスの数学は「すべてに同じ小さな関数を適用する」形で書かれます。完全に並列化できるのです。4Kの1フレームは830万ピクセル。60フレーム/秒なら、フラグメントシェーダーは毎秒およそ5億回実行されます。</p>
 ${box('blender', 'ja', `<ul>
 <li><b>Shading</b> ワークスペースの <b>Shader Editor</b> は、フラグメントシェーダーを目で見て書く方法です。ノード1つが関数、線1本が変数。EEVEEが「Compiling shaders」と表示するとき、ノードツリーを上のようなGLSLコードに変換しています。</li>
-<li>ビューポート、<b>EEVEE</b>、<b>Workbench</b> はラスタライザーで、この章のパイプラインをそのまま使っています。<b>Cycles</b> は光線を追跡する別の方式（第9章）ですが、同じノードツリーを読みます。</li>
+<li>ビューポート、<b>EEVEE</b>、<b>Workbench</b> はラスタライザーで、この章のパイプラインをそのまま使っています。<b>Cycles</b> は光線を追跡する別の方式（第{{#render}}章）ですが、同じノードツリーを読みます。</li>
 <li>いまなら理解できるノード：<b>Texture Coordinate</b> と <b>Geometry</b>（Normal・Position・UVなどのattributeを出す）、<b>Vector Math ▸ Dot Product / Cross Product</b>、<b>Math</b>、<b>Color Ramp</b>（トゥーンの段階と同じ）、<b>Shader to RGB</b>（EEVEE専用、トゥーン表現用）。</li>
 <li><b>Displacement</b> や <b>Geometry Nodes</b> は位置を変えるので、考え方としては頂点シェーダーに近いものです。</li></ul>`)}
 ${box('key', 'ja', `<p>ラスタライズ＝三角形の内側のピクセルを見つけ（エッジ関数）、角の値を混ぜる（重心座標）。頂点シェーダー＝頂点ごとの計算（行列）。フラグメントシェーダー＝ピクセルごとの色（ライティング）。GPUはそれを何百万も並列に実行します。</p>`)}`,

@@ -492,6 +492,206 @@
     });
   }
 
+
+  function offscreen(w, h) {
+    const cv = document.createElement('canvas');
+    cv.width = w;
+    cv.height = h;
+    const cx = cv.getContext('2d');
+    return { cv, cx, img: cx.createImageData(w, h), w, h };
+  }
+
+  // ------------------------------------------------------------------ widget: World HDRI, equirectangular mapping, mirror and diffuse balls
+  function envmap(el) {
+    const w = UI.frame(el, { aspect: 0.95, hint: { en: 'hover the panorama or a ball', mn: 'панорам эсвэл бөмбөлөг дээр хулганаа аваач', ja: 'パノラマか球にホバー' } });
+    const st = { rot: 0, sunEl: 25, sunAz: 140, strength: 1, tissot: true };
+    let hover = null, dirty = true;
+    UI.slider(w.controls, { label: { en: 'Mapping ▸ Rotation Z (turn the world)', mn: 'Mapping ▸ Rotation Z (ертөнцийг эргүүлэх)', ja: 'Mapping ▸ 回転 Z（ワールドを回す）' }, min: -180, max: 180, step: 1, digits: 0, unit: '°', value: st.rot, onInput: (v) => ((st.rot = v), (dirty = true)) });
+    UI.slider(w.controls, { label: { en: 'Sun height in the photo', mn: 'Зураг дээрх нарны өндөр', ja: '写真の中の太陽の高さ' }, min: 2, max: 85, step: 1, digits: 0, unit: '°', value: st.sunEl, onInput: (v) => ((st.sunEl = v), (dirty = true)) });
+    UI.slider(w.controls, { label: { en: 'Background ▸ Strength', mn: 'Background ▸ Strength', ja: 'Background ▸ 強さ' }, min: 0.1, max: 3, step: 0.05, digits: 2, value: st.strength, onInput: (v) => ((st.strength = v), (dirty = true)) });
+    UI.toggle(w.controls, { label: { en: 'Show stretching (equal circles)', mn: 'Сунгалтыг харуулах (ижил тойрог)', ja: '伸びを表示（同じ大きさの円）' }, value: st.tissot, onChange: (v) => ((st.tissot = v), (dirty = true)) });
+
+    // direction <-> (u, v), Blender's layout: image centre looks along +X, Z is up
+    const toUV = (d) => [0.5 - Math.atan2(d[1], d[0]) / (2 * Math.PI), 0.5 + Math.asin(clamp(d[2], -1, 1)) / Math.PI];
+    const fromUV = (u, v) => {
+      const ph = (0.5 - u) * 2 * Math.PI, th = (v - 0.5) * Math.PI;
+      return [Math.cos(th) * Math.cos(ph), Math.cos(th) * Math.sin(ph), Math.sin(th)];
+    };
+    const rotZ = (d, a) => [d[0] * Math.cos(a) - d[1] * Math.sin(a), d[0] * Math.sin(a) + d[1] * Math.cos(a), d[2]];
+    const norm = (d) => { const l = Math.hypot(d[0], d[1], d[2]) || 1; return [d[0] / l, d[1] / l, d[2] / l]; };
+    const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    const sunDir = () => fromUV(0.5 - st.sunAz / 360, 0.5 + st.sunEl / 180);
+    // the photo itself, in its own (unrotated) frame: sky, mountains, ground, a bright sun disc. Linear RGB, can be >> 1
+    function photo(d, withSun = true) {
+      const [u, v] = toUV(d), el = d[2];
+      const ridge = 0.09 + 0.06 * Math.sin(u * 2 * Math.PI * 3 + 1) + 0.035 * Math.sin(u * 2 * Math.PI * 7) + 0.015 * Math.sin(u * 2 * Math.PI * 17 + 2);
+      const s = sunDir(), cs = dot(d, s);
+      const warm = Math.max(0, cs) ** 8 * 0.9 * (1 - st.sunEl / 120);
+      let c;
+      if (el > ridge) {
+        const t = Math.min(1, (el - ridge) / 0.9);
+        c = [0.55 - 0.35 * t + warm, 0.75 - 0.35 * t + warm * 0.7, 1.15 - 0.3 * t + warm * 0.3];
+      } else if (el > 0) {
+        const tree = 0.5 + 0.5 * Math.sin(u * 900) * Math.sin(u * 370 + 1), haze = Math.min(1, el / ridge);
+        c = [0.1 + 0.03 * tree + 0.12 * haze, 0.15 + 0.04 * tree + 0.13 * haze, 0.13 + 0.03 * tree + 0.2 * haze];
+      } else {
+        const gx = Math.floor(u * 64), gy = Math.floor(v * 32);
+        const k = 0.85 + 0.15 * ((gx + gy) & 1);
+        c = [0.22 * k, 0.2 * k, 0.15 * k];
+      }
+      if (withSun && cs > Math.cos(2.5 * DEG)) c = [400, 360, 300];
+      return c;
+    }
+    // world lookup in scene space: the Mapping rotation turns the photo around Z
+    const world = (d, withSun = true) => photo(rotZ(d, -st.rot * DEG), withSun).map((x) => x * st.strength);
+    const disp = (x) => Math.round(255 * Math.min(1, x / (1 + x * 0.35)) ** (1 / 2.2));
+
+    const PW = 256, PH = 128, pano = offscreen(PW, PH);
+    const BR = 56, mir = offscreen(BR * 2, BR * 2), dif = offscreen(BR * 2, BR * 2);
+    const VIEW = [1, 0, 0], RIGHT = [0, -1, 0], UP = [0, 0, 1]; // camera looks along +X at the balls
+    function ballNormal(px, py) {
+      const r2 = px * px + py * py;
+      if (r2 > 1) return null;
+      const z = Math.sqrt(1 - r2);
+      return [RIGHT[0] * px + UP[0] * py - VIEW[0] * z, RIGHT[1] * px + UP[1] * py - VIEW[1] * z, RIGHT[2] * px + UP[2] * py - VIEW[2] * z];
+    }
+    const reflect = (v, n) => { const k = 2 * dot(v, n); return [v[0] - k * n[0], v[1] - k * n[1], v[2] - k * n[2]]; };
+    // irradiance from a coarse copy of the sky plus the sun as a small source of known solid angle
+    let sky = [];
+    function buildSky() {
+      sky = [];
+      const NU = 32, NV = 16;
+      for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++) {
+        const u = (i + 0.5) / NU, v = (j + 0.5) / NV, d = fromUV(u, v);
+        const dOm = (2 * Math.PI / NU) * (Math.PI / NV) * Math.cos((v - 0.5) * Math.PI);
+        sky.push([d, world(d, false), dOm]);
+      }
+    }
+    const SUN_OMEGA = 2 * Math.PI * (1 - Math.cos(2.5 * DEG));
+    function irradiance(n) {
+      const E = [0, 0, 0];
+      for (const [d, c, dOm] of sky) {
+        const k = dot(n, d);
+        if (k > 0) for (let q = 0; q < 3; q++) E[q] += c[q] * k * dOm;
+      }
+      const s = rotZ(sunDir(), st.rot * DEG), k = dot(n, s);
+      if (k > 0) [400, 360, 300].forEach((L, q) => (E[q] += L * st.strength * SUN_OMEGA * k));
+      return E.map((x) => (x * 0.8) / Math.PI); // albedo 0.8, Lambert: L = ρ E / π
+    }
+    function render() {
+      for (let j = 0; j < PH; j++) for (let i = 0; i < PW; i++) {
+        const c = world(fromUV((i + 0.5) / PW, 1 - (j + 0.5) / PH)), o = (j * PW + i) * 4;
+        pano.img.data[o] = disp(c[0]); pano.img.data[o + 1] = disp(c[1]); pano.img.data[o + 2] = disp(c[2]); pano.img.data[o + 3] = 255;
+      }
+      pano.cx.putImageData(pano.img, 0, 0);
+      buildSky();
+      for (let j = 0; j < BR * 2; j++) for (let i = 0; i < BR * 2; i++) {
+        const n = ballNormal((i + 0.5 - BR) / BR, -(j + 0.5 - BR) / BR), o = (j * BR * 2 + i) * 4;
+        if (!n) { mir.img.data[o + 3] = dif.img.data[o + 3] = 0; continue; }
+        const m = world(reflect(VIEW, n)).map((x) => x * 0.9);
+        const e = irradiance(n);
+        for (let q = 0; q < 3; q++) { mir.img.data[o + q] = disp(m[q]); dif.img.data[o + q] = disp(e[q]); }
+        mir.img.data[o + 3] = dif.img.data[o + 3] = 255;
+      }
+      mir.cx.putImageData(mir.img, 0, 0);
+      dif.cx.putImageData(dif.img, 0, 0);
+    }
+
+    UI.pointer(w.canvas, {
+      hover: (x, y) => ((hover = [x, y]), (dirty = true)),
+      drag: (x, y) => ((hover = [x, y]), (dirty = true)),
+      down: (x, y) => ((hover = [x, y]), (dirty = true)),
+      leave: () => ((hover = null), (dirty = true)),
+    });
+
+    APP.anim(el, () => {
+      if (!dirty) return;
+      const needs = st._k !== [st.rot, st.sunEl, st.strength].join();
+      if (needs) { render(); st._k = [st.rot, st.sunEl, st.strength].join(); }
+      dirty = false;
+      const g = w.g, ctx = g.ctx, W = g.w, H = g.h;
+      g.begin(C.bg);
+      const m = 14, pw = W - 2 * m, ph = pw / 2, px0 = m, py0 = 22;
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(pano.cv, px0, py0, pw, ph);
+      ctx.strokeStyle = C.grid2; ctx.lineWidth = 1; ctx.strokeRect(px0, py0, pw, ph);
+      const P = (u, v) => [px0 + u * pw, py0 + (1 - v) * ph];
+      // longitude labels for scene axes (rotation moves the photo, not the axes)
+      [['+X', [1, 0, 0], C.x], ['+Y', [0, 1, 0], C.y], ['−X', [-1, 0, 0], C.x], ['−Y', [0, -1, 0], C.y]].forEach(([s, d, col]) => {
+        const [u] = toUV(d), q = P(u, 0.5);
+        UI.draw.line(ctx, q[0], py0, q[0], py0 + ph, col + '66', 1, [3, 3]);
+        UI.draw.text(ctx, s, q[0], py0 - 8, col, { size: 11, align: 'center', weight: 600 });
+      });
+      UI.draw.line(ctx, px0, py0 + ph / 2, px0 + pw, py0 + ph / 2, '#ffffff55', 1, [3, 3]);
+      UI.draw.text(ctx, L({ en: 'horizon v = 0.5', mn: 'тэнгэрийн хаяа v = 0.5', ja: '地平線 v = 0.5' }), px0 + pw * 0.77, py0 + ph / 2 - 7, '#ffffffaa', { size: 10 });
+      UI.draw.text(ctx, '+Z ↑ v = 1', px0 + pw - 4, py0 + 9, '#ffffffcc', { size: 10, align: 'right' });
+      UI.draw.text(ctx, 'u = 0', px0 + 3, py0 + ph + 10, C.dim, { size: 10 });
+      UI.draw.text(ctx, 'u = 1', px0 + pw - 3, py0 + ph + 10, C.dim, { size: 10, align: 'right' });
+      const plotCircle = (c0, rad, col) => {
+        // a small circle of fixed angular radius around direction c0, drawn on the panorama
+        const a = Math.abs(c0[2]) > 0.9 ? [1, 0, 0] : [0, 0, 1];
+        let t1 = norm([c0[1] * a[2] - c0[2] * a[1], c0[2] * a[0] - c0[0] * a[2], c0[0] * a[1] - c0[1] * a[0]]);
+        const t2 = [c0[1] * t1[2] - c0[2] * t1[1], c0[2] * t1[0] - c0[0] * t1[2], c0[0] * t1[1] - c0[1] * t1[0]];
+        ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.beginPath();
+        let prev = null;
+        for (let k = 0; k <= 48; k++) {
+          const t = (k / 48) * 2 * Math.PI, cr = Math.cos(rad), sr = Math.sin(rad);
+          const d = [0, 1, 2].map((q) => c0[q] * cr + (t1[q] * Math.cos(t) + t2[q] * Math.sin(t)) * sr);
+          const [u, v] = toUV(d), q = P(u, v);
+          if (prev && Math.abs(q[0] - prev[0]) < pw / 2) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]);
+          prev = q;
+        }
+        ctx.stroke();
+      };
+      if (st.tissot) [0, 30, 55, 72].forEach((lat) => [-0.37, 0.13].forEach((uu) => plotCircle(fromUV(uu + 0.5, 0.5 + lat / 180), 9 * DEG, '#ffe06699')));
+
+      // balls
+      const by = py0 + ph + 30, bs = Math.min((W - 3 * m) / 2 - 10, H - by - 56), bx1 = W / 2 - bs - 10, bx2 = W / 2 + 10;
+      ctx.drawImage(mir.cv, bx1, by, bs, bs);
+      ctx.drawImage(dif.cv, bx2, by, bs, bs);
+      UI.draw.text(ctx, L({ en: 'mirror ball (reflections)', mn: 'толин бөмбөлөг (тусгал)', ja: '鏡の球（映り込み）' }), bx1 + bs / 2, by + bs + 12, C.text, { size: 11, align: 'center' });
+      UI.draw.text(ctx, L({ en: 'white matte ball (lighting)', mn: 'цагаан бүдэг бөмбөлөг (гэрэлтүүлэг)', ja: '白いマットな球（照明）' }), bx2 + bs / 2, by + bs + 12, C.text, { size: 11, align: 'center' });
+      UI.draw.text(ctx, L({ en: 'camera looks along +X', mn: 'камер +X чиглэлд харна', ja: 'カメラは+X方向を向く' }), W / 2, by - 10, C.dim, { size: 10, align: 'center' });
+
+      // hover: find the direction, show it everywhere
+      let d = null, src = '';
+      if (hover) {
+        const [x, y] = hover;
+        if (x >= px0 && x <= px0 + pw && y >= py0 && y <= py0 + ph) { d = fromUV((x - px0) / pw, 1 - (y - py0) / ph); src = 'pano'; }
+        else for (const [bx, kind] of [[bx1, 'mir'], [bx2, 'dif']]) {
+          const n = ballNormal(((x - bx) / bs) * 2 - 1, -(((y - by) / bs) * 2 - 1));
+          if (n && x >= bx && x <= bx + bs) { d = kind === 'mir' ? reflect(VIEW, n) : n; src = kind; }
+        }
+      }
+      const sunS = rotZ(sunDir(), st.rot * DEG), [su, sv] = toUV(sunS), sq = P(su, sv);
+      UI.draw.dot(ctx, sq[0], sq[1], 6, null, C.yellow);
+      if (d) {
+        const [u, v] = toUV(d), q = P(u, v);
+        UI.draw.dot(ctx, q[0], q[1], 5, C.accent, '#fff');
+        // where that direction shows up on the mirror ball: normal halfway between -view and d
+        const n = norm([d[0] - VIEW[0], d[1] - VIEW[1], d[2] - VIEW[2]]);
+        const px = dot(n, RIGHT), py = dot(n, UP), facing = -dot(n, VIEW) > 0;
+        if (facing) UI.draw.dot(ctx, bx1 + (px + 1) / 2 * bs, by + (1 - py) / 2 * bs, 5, C.accent, '#fff');
+        // on the matte ball the point whose normal = d is lit most by light from d
+        if (-dot(d, VIEW) >= 0) UI.draw.dot(ctx, bx2 + (dot(d, RIGHT) + 1) / 2 * bs, by + (1 - dot(d, UP)) / 2 * bs, 5, C.cyan, '#fff');
+        const c = world(d), ph_ = Math.atan2(d[1], d[0]), th = Math.asin(clamp(d[2], -1, 1));
+        const lum = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+        const stretch = 1 / Math.max(0.02, Math.cos(th));
+        w.readout.innerHTML = `<div class="calc wrap"><b>d</b> = (${UI.f(d[0], 2)}, ${UI.f(d[1], 2)}, ${UI.f(d[2], 2)})${src === 'mir' ? ' ' + L({ en: '(reflected ray r = v − 2(v·n)n)', mn: '(ойсон цацраг r = v − 2(v·n)n)', ja: '（反射ベクトル r = v − 2(v·n)n）' }) : src === 'dif' ? ' ' + L({ en: '(the surface normal)', mn: '(гадаргын нормаль)', ja: '（面の法線）' }) : ''}<br>
+        φ = atan2(y, x) = ${UI.f(ph_ / DEG, 1)}° &nbsp; θ = asin(z) = ${UI.f(th / DEG, 1)}°<br>
+        u = 0.5 − φ/2π = <b>${UI.f(u, 3)}</b> &nbsp; v = 0.5 + θ/π = <b>${UI.f(v, 3)}</b><br>
+        ${L({ en: 'in a 4096×2048 HDRI: pixel', mn: '4096×2048 HDRI дээр: пиксел', ja: '4096×2048のHDRIでは：ピクセル' })} (${Math.floor(u * 4096)}, ${Math.floor((1 - v) * 2048)}) &nbsp; ${L({ en: 'value', mn: 'утга', ja: '値' })} ≈ <b>${lum >= 10 ? UI.f(lum, 0) : UI.f(lum, 2)}</b>${lum > 1 ? ' (> 1!)' : ''}<br>
+        ${L({ en: 'a pixel here is stretched sideways ×', mn: 'энд нэг пиксел хажуу тийш сунасан ×', ja: 'ここでは1ピクセルが横に引き伸ばされている ×' })}${UI.f(stretch, 2)} (1 / cos θ)</div>`;
+      } else {
+        const E = irradiance([0, 0, 1]);
+        const sunPart = 400 * st.strength * SUN_OMEGA * Math.max(0, sunS[2]);
+        const tot = E.reduce((a, b) => a + b, 0) / 3 / 0.8 * Math.PI;
+        w.readout.innerHTML = `<div class="calc wrap muted">${L({ en: 'Hover anywhere. The yellow ring is the sun:', mn: 'Хаана ч хамаагүй хулганаа аваач. Шар цагираг бол нар:', ja: 'どこでもホバー。黄色い輪が太陽：' })} u = ${UI.f(su, 3)}, v = ${UI.f(sv, 3)}.<br>
+        ${L({ en: 'Light arriving on a floor that faces up:', mn: 'Дээшээ харсан шалан дээр ирэх гэрэл:', ja: '上向きの床に届く光：' })} E ≈ ${UI.f(tot, 2)}, ${L({ en: `of which the sun disc gives ${UI.f((100 * sunPart) / Math.max(1e-6, tot), 0)}%, though it covers only ${UI.f((100 * SUN_OMEGA) / (4 * Math.PI), 3)}% of the sky.`, mn: `үүнээс нарны диск ${UI.f((100 * sunPart) / Math.max(1e-6, tot), 0)}%-ийг өгнө, гэхдээ тэнгэрийн зөвхөн ${UI.f((100 * SUN_OMEGA) / (4 * Math.PI), 3)}%-ийг эзэлнэ.`, ja: `そのうち太陽の円盤が${UI.f((100 * sunPart) / Math.max(1e-6, tot), 0)}%。でも空の面積では${UI.f((100 * SUN_OMEGA) / (4 * Math.PI), 3)}%しかない。` })}</div>`;
+      }
+    });
+  }
+
   // ------------------------------------------------------------------ text
   const body = {
     en: `
@@ -513,7 +713,25 @@ ${box('try', 'en', `<ul><li>With <b>Point</b>, drag the lamp up to twice its hei
 ${box('blender', 'en', `<ul><li>The default scene’s light is a 1000 W Point. Blender’s watts are light output, not the electrical watts printed on a bulb’s box, so do not copy those numbers.</li>
 <li><b>Radius</b> (Point/Spot), <b>Size</b> (Area) and <b>Angle</b> (Sun) all control shadow softness.</li>
 <li>A classic portrait setup is <strong>three-point lighting</strong>: a bright <em>key</em> light to one side and above, a weaker <em>fill</em> on the other side to lift the shadows, and a <em>rim</em> (back) light behind the subject that draws a bright outline and separates it from the background.</li>
-<li>Large soft area lights look flattering and real; tiny strong lights look dramatic. A World HDRI (chapter 9) gives soft light from everywhere for free.</li></ul>`)}
+<li>Large soft area lights look flattering and real; tiny strong lights look dramatic. A World HDRI (below) gives soft light from everywhere for free.</li></ul>`)}
+
+<h2>The World: light from every direction</h2>
+<p>Lamps are not the only light. Whatever a ray hits when it misses every object comes from the <strong>World</strong>: an infinitely large sphere around the scene. In Blender it is a shader like any material (World Properties, or the Shader Editor set to <em>World</em>), and its <b>Background</b> node gives a colour and a Strength for every direction. A flat grey World is the dim, even light you see in a new scene.</p>
+<p>The realistic way to fill it is an <strong>HDRI</strong> (High Dynamic Range Image): a 360° photo of a real place, shot at several exposures and merged, so it stores the true brightness of everything. A normal photo stops at 1 (255); in an HDRI the sky is around 1–5 and the sun’s disc thousands. That range is why it can light a scene: the sun gives sharp shadows, the sky soft blue fill, the ground warm bounce, all in one image. Lighting a scene from a photo of its surroundings is called <strong>image-based lighting</strong>.</p>
+<h3>Turning a direction into a pixel</h3>
+<p>A sphere of directions has to fit into a flat rectangle. The usual layout is <strong>equirectangular</strong> (latitude–longitude), the same as a world map: the horizontal axis is the compass direction, the vertical axis is the height above the horizon. For a unit direction d = (x, y, z) with Z up:</p>
+<div class="eq">φ = atan2(y, x) &nbsp;&nbsp; θ = asin(z)<br>u = 0.5 − φ / 2π &nbsp;&nbsp; v = 0.5 + θ / π</div>
+<p>and back again: φ = (0.5 − u)·2π, θ = (v − 0.5)·π, d = (cos θ cos φ, cos θ sin φ, sin θ). So the image is twice as wide as it is tall (360° by 180°), the horizon is the middle row, straight up is the whole top row, and in Blender the centre of the image looks along <b>+X</b>. Every row covers a full circle, but the circles get smaller towards the poles: near the top, one degree of the sky is spread over many pixels. That is the same reason Greenland looks huge on a world map, and why the yellow circles below, all the same size in the sky, get wider as they go up.</p>
+<p>A mirror shows the World in the direction of the <em>reflected</em> ray r = v − 2(v·n)n (chapter 7’s reflection). A matte surface instead adds up the light from the whole half-sphere above it, weighted by cos θ: that soft average is why an HDRI makes objects look like they belong in the photo.</p>
+<div data-w="envmap"></div>
+${box('try', 'en', `<ul><li>Hover the panorama and watch the dot on the mirror ball: the left side of the image (+Y) appears on the right of the ball, because the camera looks along +X. Hover the very top row: every u gives the same direction, straight up.</li>
+<li>Turn on <b>Show stretching</b>: the yellow circles are all 9° wide in the sky. Near the top they are smeared sideways by 1 / cos θ.</li>
+<li>Drag <b>Rotation Z</b>: the axes stay, the photo turns, and the sunny side of the matte ball moves with it. That is how you aim the sun of an HDRI.</li>
+<li>With nothing hovered, read how much of the light on the floor comes from the sun: most of it, from a disc smaller than 0.1% of the sky. Lower the sun and that share falls.</li></ul>`)}
+${box('blender', 'en', `<ul><li>World Properties ▸ Surface ▸ Color ▸ <b>Environment Texture</b>, then open the .hdr or .exr file. Free HDRIs: Poly Haven. HDR and EXR files are already linear (Blender reads them as Linear Rec.709), so leave that setting alone.</li>
+<li>To rotate it, add a <b>Texture Coordinate</b> (Generated) → <b>Mapping</b> → Environment Texture chain (<kbd>Ctrl</kbd>+<kbd>T</kbd> with Node Wrangler) and change the Mapping’s Z rotation.</li>
+<li>To light with the HDRI but show something else behind the objects, mix two Backgrounds with a <b>Light Path ▸ Is Camera Ray</b> factor; or turn on Film ▸ <b>Transparent</b> and composite later.</li>
+<li>A very bright sun pixel in an HDRI is a common source of noise in Cycles: World ▸ Settings ▸ <b>Sampling: Auto</b> (importance sampling) finds it. Material Preview mode uses built-in HDRIs that never light the final render.</li></ul>`)}
 
 <h2>Exposure and the view transform</h2>
 <p>The render engine computes <strong>scene-referred</strong> values: real amounts of light, in linear numbers with no upper limit. A grey wall might be 0.18, a white sky 10, the sun’s disc 1000. A screen can only show 0 to 1. Something must squeeze 1000 into 1, and that is the job of two settings in <b>Color Management</b>:</p>
@@ -537,7 +755,7 @@ ${box('blender', 'en', `<ul><li>Camera properties ▸ <b>Depth of Field</b>: tur
 <li>Scene scale matters: depth of field is computed in metres, so a 30 m tall “coffee cup” will look like a toy only if it really is toy-sized.</li>
 <li>Render properties ▸ <b>Color Management</b>: View Transform (AgX, Filmic, Standard, Khronos PBR Neutral, False Color), Look (contrast presets) and Exposure. Use <b>Standard</b> only for flat graphics where exact colours matter.</li>
 <li>Real-sun numbers work too: a Sun Strength around 1000 W/m² with Exposure near −8 behaves like a physical camera. Values of 3–10 at Exposure 0 look about the same and are easier to work with.</li></ul>`)}
-${box('key', 'en', `<p>Lights differ in where their light comes from (point, spot, area, sun); local lights fall off as 1/d², and soft shadows come from large lights. The renderer works in unlimited linear light; Exposure and the View Transform (AgX) turn it into 0–1 display values. A lens blurs everything not at the focus distance by a circle that grows with focal length and aperture.</p>`)}`,
+${box('key', 'en', `<p>Lights differ in where their light comes from (point, spot, area, sun); local lights fall off as 1/d², and soft shadows come from large lights. The World is a sphere of light around the scene; an HDRI stores it as an equirectangular image (u from the compass direction, v from the height above the horizon), and its bright sun and soft sky light the scene together. The renderer works in unlimited linear light; Exposure and the View Transform (AgX) turn it into 0–1 display values. A lens blurs everything not at the focus distance by a circle that grows with focal length and aperture.</p>`)}`,
 
     mn: `
 <h2>Дөрвөн төрлийн гэрэл</h2>
@@ -558,7 +776,25 @@ ${box('try', 'mn', `<ul><li><b>Point</b>-той үед чийдэнг хоёр �
 ${box('blender', 'mn', `<ul><li>Анхдагч үзэгдлийн гэрэл 1000 W-ын Point. Blender-ийн ватт бол гэрлийн гаралт, чийдэнгийн хайрцаг дээр бичсэн цахилгааны ватт биш, тиймээс тэр тоог бүү хуулаарай.</li>
 <li><b>Radius</b> (Point/Spot), <b>Size</b> (Area), <b>Angle</b> (Sun) бүгд сүүдрийн зөөлөнг удирдана.</li>
 <li>Хөрөг зургийн сонгодог тохиргоо бол <strong>гурван цэгийн гэрэлтүүлэг</strong>: нэг тал ба дээрээс тод <em>key</em> гэрэл, сүүдрийг өргөх эсрэг талын сул <em>fill</em>, объектын ард тод хүрээ зурж арын дэвсгэрээс салгадаг <em>rim</em> (back) гэрэл.</li>
-<li>Том зөөлөн area гэрэл сайхан, бодитой харагдана; жижиг хүчтэй гэрэл драмтай харагдана. World HDRI (9-р бүлэг) хаа сайгүйгээс зөөлөн гэрлийг үнэгүй өгнө.</li></ul>`)}
+<li>Том зөөлөн area гэрэл сайхан, бодитой харагдана; жижиг хүчтэй гэрэл драмтай харагдана. World HDRI (доор) хаа сайгүйгээс зөөлөн гэрлийг үнэгүй өгнө.</li></ul>`)}
+
+<h2>World: бүх чиглэлээс ирэх гэрэл</h2>
+<p>Гэрэл зөвхөн чийдэнгээс ирэхгүй. Ямар ч объектод тусалгүй өнгөрсөн цацраг юуг «харах» вэ гэдгийг <strong>World</strong> шийднэ: үзэгдлийг тойрсон хязгааргүй том бөмбөрцөг. Blender-т энэ нь бусад материалтай адил shader (World Properties, эсвэл Shader Editor-ыг <em>World</em> болгоно), түүний <b>Background</b> зангилаа чиглэл бүрт өнгө ба Strength өгнө. Шинэ үзэгдлийн бүдэг жигд гэрэл бол энгийн саарал World.</p>
+<p>Бодит байдлаар дүүргэх арга бол <strong>HDRI</strong> (High Dynamic Range Image): жинхэнэ газрын 360° зураг, хэд хэдэн exposure-оор авч нэгтгэсэн тул бүх зүйлийн жинхэнэ тод байдлыг хадгална. Энгийн зураг 1 (255)-д зогсдог; HDRI-д тэнгэр ойролцоогоор 1–5, нарны диск хэдэн мянга. Энэ өргөн хүрээ л үзэгдлийг гэрэлтүүлж чадах шалтгаан: нар хурц сүүдэр, тэнгэр зөөлөн цэнхэр гэрэл, газар дулаан ойлт өгнө, бүгд нэг зурагт. Орчныхоо зургаар үзэгдлийг гэрэлтүүлэхийг <strong>зурагт суурилсан гэрэлтүүлэг</strong> (image-based lighting) гэнэ.</p>
+<h3>Чиглэлийг пиксел болгох</h3>
+<p>Чиглэлийн бөмбөрцгийг хавтгай тэгш өнцөгтөд багтаах хэрэгтэй. Түгээмэл зохион байгуулалт бол <strong>equirectangular</strong> (өргөрөг–уртраг), дэлхийн газрын зурагтай адил: хэвтээ тэнхлэг нь зүг, босоо тэнхлэг нь тэнгэрийн хаяанаас дээших өндөр. Z дээшээ байх нэгж чиглэл d = (x, y, z)-ийн хувьд:</p>
+<div class="eq">φ = atan2(y, x) &nbsp;&nbsp; θ = asin(z)<br>u = 0.5 − φ / 2π &nbsp;&nbsp; v = 0.5 + θ / π</div>
+<p>буцаад: φ = (0.5 − u)·2π, θ = (v − 0.5)·π, d = (cos θ cos φ, cos θ sin φ, sin θ). Тиймээс зураг өндрөөсөө хоёр дахин өргөн (360° × 180°), тэнгэрийн хаяа дунд мөр, яг дээш нь бүхэл дээд мөр, Blender-т зургийн төв <b>+X</b> чиглэлд харна. Мөр бүр бүтэн тойрог хамардаг ч тойрог туйл руу ойртох тусам жижгэрнэ: дээд хэсэгт тэнгэрийн нэг градус олон пикселд тархана. Дэлхийн газрын зураг дээр Гренланд асар том харагддаг шалтгаан ч мөн адил, доорх тэнгэрт ижил хэмжээтэй шар тойргууд дээшлэх тусам өргөсдөг шалтгаан ч энэ.</p>
+<p>Толь World-ийг <em>ойсон</em> цацраг r = v − 2(v·n)n-ийн чиглэлд харуулна (7-р бүлгийн ойлт). Харин бүдэг гадаргуу дээрх бүхэл хагас бөмбөрцгийн гэрлийг cos θ жингээр нэмнэ: тэр зөөлөн дундаж л HDRI объектыг зурагт яг багтаж байгаа мэт харагдуулдаг.</p>
+<div data-w="envmap"></div>
+${box('try', 'mn', `<ul><li>Панорам дээр хулганаа аваачаад толин бөмбөлөг дээрх цэгийг ажигла: камер +X чиглэлд харж байгаа тул зургийн зүүн тал (+Y) бөмбөлгийн баруун талд гарна. Хамгийн дээд мөрөнд аваач: ямар ч u яг дээш гэсэн нэг чиглэл өгнө.</li>
+<li><b>Сунгалтыг харуулах</b>-ыг асаа: шар тойрог бүр тэнгэрт 9° өргөн. Дээд хэсэгт 1 / cos θ дахин хажуу тийш сунана.</li>
+<li><b>Rotation Z</b>-г чир: тэнхлэгүүд хэвээр, зураг эргэж, бүдэг бөмбөлгийн нартай тал хамт хөдөлнө. HDRI-ийн нарыг ингэж чиглүүлнэ.</li>
+<li>Юу ч сонгоогүй үед шалан дээрх гэрлийн хэдэн хувь нараас ирж байгааг унш: ихэнх нь, тэнгэрийн 0.1%-иас бага дискнээс. Нарыг доошлуулахад тэр хувь буурна.</li></ul>`)}
+${box('blender', 'mn', `<ul><li>World Properties ▸ Surface ▸ Color ▸ <b>Environment Texture</b>, дараа нь .hdr эсвэл .exr файлаа нээ. Үнэгүй HDRI: Poly Haven. HDR файл аль хэдийн шугаман тул байгаагаар нь ашигла.</li>
+<li>Эргүүлэхийн тулд <b>Texture Coordinate</b> (Generated) → <b>Mapping</b> → Environment Texture гинж нэмж (Node Wrangler-тэй бол <kbd>Ctrl</kbd>+<kbd>T</kbd>), Mapping-ийн Z эргэлтийг өөрчил.</li>
+<li>HDRI-ээр гэрэлтүүлээд ард нь өөр зүйл харуулахын тулд хоёр Background-ыг <b>Light Path ▸ Is Camera Ray</b> коэффициентээр холь; эсвэл Film ▸ <b>Transparent</b>-ыг асаагаад дараа нь composite хий.</li>
+<li>HDRI доторх маш тод нарны пиксел Cycles-ийн шуугианы түгээмэл эх үүсвэр: World ▸ Settings ▸ <b>Sampling: Auto</b> (importance sampling) түүнийг олно. Material Preview горимын суулгасан HDRI эцсийн рендерийг хэзээ ч гэрэлтүүлэхгүй.</li></ul>`)}
 
 <h2>Exposure ба view transform</h2>
 <p>Рендер хөдөлгүүр <strong>үзэгдэлд суурилсан</strong> (scene-referred) утга тооцдог: дээд хязгааргүй шугаман тоогоор илэрхийлсэн гэрлийн жинхэнэ хэмжээ. Саарал хана 0.18, цагаан тэнгэр 10, нарны диск 1000 байж болно. Дэлгэц зөвхөн 0-ээс 1 хүртэл харуулна. Ямар нэг зүйл 1000-г 1 рүү шахах ёстой бөгөөд энэ нь <b>Color Management</b>-ийн хоёр тохиргооны ажил:</p>
@@ -582,7 +818,7 @@ ${box('blender', 'mn', `<ul><li>Камерын тохиргоо ▸ <b>Depth of 
 <li>Үзэгдлийн масштаб чухал: гүний хурц метрээр тооцоологддог тул 30 м өндөр «кофены аяга» жинхэнэ тоглоомын хэмжээтэй байж л тоглоом шиг харагдана.</li>
 <li>Рендерийн тохиргоо ▸ <b>Color Management</b>: View Transform (AgX, Filmic, Standard, Khronos PBR Neutral, False Color), Look (тодролын бэлэн тохиргоо), Exposure. <b>Standard</b>-ийг зөвхөн өнгө яг таарах ёстой хавтгай график дээр ашигла.</li>
 <li>Нарны жинхэнэ тоо ч ажиллана: ойролцоогоор 1000 W/m² Sun Strength, −8 орчим Exposure нь физик камер шиг ажиллана. Exposure 0 үед 3–10 утга бараг ижил харагдах бөгөөд ашиглахад хялбар.</li></ul>`)}
-${box('key', 'mn', `<p>Гэрлүүд гэрэл хаанаас ирэхээрээ ялгаатай (point, spot, area, sun); орон нутгийн гэрэл 1/d²-аар сулардаг, зөөлөн сүүдэр том гэрлээс гардаг. Рендерлэгч хязгааргүй шугаман гэрлээр ажилладаг; Exposure ба View Transform (AgX) үүнийг 0–1 дэлгэцийн утга болгоно. Дуран фокусын зайд биш бүх зүйлийг фокусын зай ба диафрагмаар томордог тойргоор бүдгэрүүлнэ.</p>`)}`,
+${box('key', 'mn', `<p>Гэрлүүд гэрэл хаанаас ирэхээрээ ялгаатай (point, spot, area, sun); орон нутгийн гэрэл 1/d²-аар сулардаг, зөөлөн сүүдэр том гэрлээс гардаг. World бол үзэгдлийг тойрсон гэрлийн бөмбөрцөг; HDRI түүнийг equirectangular зураг болгон хадгална (u нь зүг, v нь тэнгэрийн хаяанаас дээших өндөр), тод нар ба зөөлөн тэнгэр нь хамтдаа үзэгдлийг гэрэлтүүлнэ. Рендерлэгч хязгааргүй шугаман гэрлээр ажилладаг; Exposure ба View Transform (AgX) үүнийг 0–1 дэлгэцийн утга болгоно. Дуран фокусын зайд биш бүх зүйлийг фокусын зай ба диафрагмаар томордог тойргоор бүдгэрүүлнэ.</p>`)}`,
 
     ja: `
 <h2>4種類のライト</h2>
@@ -603,7 +839,25 @@ ${box('try', 'ja', `<ul><li><b>Point</b> でライトを2倍の高さまでド�
 ${box('blender', 'ja', `<ul><li>初期シーンのライトは1000 WのPointです。Blenderのワットは光の出力で、電球の箱に書かれた消費電力ではありません。その数字をそのまま使わないように。</li>
 <li><b>Radius</b>（Point/Spot）、<b>Size</b>（Area）、<b>Angle</b>（Sun）はどれも影のやわらかさを決めます。</li>
 <li>人物撮影の定番は<strong>3点照明</strong>です。斜め上から当てる明るい<em>キーライト</em>、反対側から影を持ち上げる弱めの<em>フィルライト</em>、被写体の後ろから輪郭を光らせて背景から浮かせる<em>リムライト</em>（バックライト）。</li>
-<li>大きくやわらかいエリアライトは自然で美しく、小さく強いライトはドラマチックに見えます。ワールドのHDRI（第9章）なら、あらゆる方向からのやわらかい光がタダで手に入ります。</li></ul>`)}
+<li>大きくやわらかいエリアライトは自然で美しく、小さく強いライトはドラマチックに見えます。ワールドのHDRI（下で説明）なら、あらゆる方向からのやわらかい光がタダで手に入ります。</li></ul>`)}
+
+<h2>ワールド：あらゆる方向からの光</h2>
+<p>光はライトからだけ来るわけではありません。どのオブジェクトにも当たらなかった光線が見るものは<strong>ワールド</strong>が決めます。シーンを取り囲む無限に大きな球です。Blenderではマテリアルと同じシェーダーで（World Properties、またはシェーダーエディターを<em>World</em>に切り替え）、<b>Background</b>ノードが方向ごとに色と強さを与えます。新しいシーンの薄暗く均一な光は、ただのグレーのワールドです。</p>
+<p>リアルに満たす方法が<strong>HDRI</strong>（High Dynamic Range Image）です。実在の場所の360°写真を複数の露出で撮って合成したもので、すべての本当の明るさを記録しています。普通の写真は1（255）で頭打ちですが、HDRIでは空が1〜5ほど、太陽の円盤は数千になります。この幅があるからシーンを照らせるのです。太陽はくっきりした影、空はやわらかな青い補助光、地面は暖かい照り返しを、1枚の画像でまとめて与えます。周囲の写真でシーンを照らすことを<strong>イメージベースドライティング</strong>と呼びます。</p>
+<h3>方向をピクセルに変える</h3>
+<p>方向の球を平らな長方形に収める必要があります。よく使う配置は<strong>正距円筒図法</strong>（equirectangular、緯度経度）で、世界地図と同じです。横軸が方位、縦軸が地平線からの高さです。Zが上の単位方向 d = (x, y, z) に対して：</p>
+<div class="eq">φ = atan2(y, x) &nbsp;&nbsp; θ = asin(z)<br>u = 0.5 − φ / 2π &nbsp;&nbsp; v = 0.5 + θ / π</div>
+<p>逆向きは φ = (0.5 − u)·2π、θ = (v − 0.5)·π、d = (cos θ cos φ, cos θ sin φ, sin θ)。だから画像は横が縦の2倍（360°×180°）、地平線は真ん中の行、真上は一番上の行全体で、Blenderでは画像の中央が<b>+X</b>方向を向きます。どの行も1周分を持ちますが、その円は極に近いほど小さくなるので、上のほうでは空の1度が多くのピクセルに引き伸ばされます。世界地図でグリーンランドが巨大に見えるのと同じ理由で、下の黄色い円（空ではすべて同じ大きさ）が上ほど横長になる理由でもあります。</p>
+<p>鏡は<em>反射した</em>光線 r = v − 2(v·n)n の方向のワールドを映します（7章の反射）。マットな面はそうではなく、上の半球全体の光をcos θの重みで足し合わせます。このやわらかな平均こそ、HDRIで照らした物体が写真の中に自然になじむ理由です。</p>
+<div data-w="envmap"></div>
+${box('try', 'ja', `<ul><li>パノラマにホバーして鏡の球の点を見てみよう。カメラが+Xを向いているので、画像の左側（+Y）は球の右側に映る。一番上の行にホバーすると、どのuでも同じ「真上」の方向になる。</li>
+<li><b>伸びを表示</b>をオン：黄色い円はどれも空の中で9°の大きさ。上のほうでは1 / cos θ倍だけ横に伸びる。</li>
+<li><b>回転 Z</b>をドラッグ：軸はそのままで写真が回り、マットな球の日の当たる側も一緒に動く。HDRIの太陽の向きはこうして合わせる。</li>
+<li>何もホバーしていないとき、床に届く光のうち太陽からの割合を読んでみよう。ほとんどが、空の0.1%にも満たない円盤から来ている。太陽を低くするとその割合は下がる。</li></ul>`)}
+${box('blender', 'ja', `<ul><li>World Properties ▸ Surface ▸ Color ▸ <b>Environment Texture</b> を選び、.hdr か .exr を開く。無料のHDRIならPoly Haven。HDRファイルはもともとリニアなので、そのまま使う。</li>
+<li>回すには <b>Texture Coordinate</b>（Generated）→ <b>Mapping</b> → Environment Texture とつなぎ（Node Wranglerなら <kbd>Ctrl</kbd>+<kbd>T</kbd>）、MappingのZ回転を変える。</li>
+<li>HDRIで照らしつつ背景には別のものを見せたいときは、2つのBackgroundを <b>Light Path ▸ Is Camera Ray</b> を係数にしてミックスする。または Film ▸ <b>Transparent</b> をオンにして後で合成する。</li>
+<li>HDRIの中の非常に明るい太陽のピクセルは、Cyclesのノイズのよくある原因。World ▸ Settings ▸ <b>Sampling: Auto</b>（重点的サンプリング）がそれを見つけてくれる。Material Previewモードの組み込みHDRIは、最終レンダーを照らすことはない。</li></ul>`)}
 
 <h2>露出とビュー変換</h2>
 <p>レンダーエンジンが計算するのは<strong>シーン参照</strong>の値です。上限のないリニアな数で表した、本物の光の量です。グレーの壁は0.18、白い空は10、太陽の円盤は1000かもしれません。画面に出せるのは0〜1だけ。何かが1000を1に押し込まなければならず、それが <b>Color Management</b> の2つの設定の仕事です：</p>
@@ -627,21 +881,21 @@ ${box('blender', 'ja', `<ul><li>カメラのプロパティ ▸ <b>Depth of Fiel
 <li>シーンのスケールが大事です。被写界深度はメートル単位で計算されるので、高さ30 mの「コーヒーカップ」は、本当にミニチュアサイズでないとミニチュアらしく見えません。</li>
 <li>レンダープロパティ ▸ <b>Color Management</b>：View Transform（AgX、Filmic、Standard、Khronos PBR Neutral、False Color）、Look（コントラストのプリセット）、Exposure。<b>Standard</b> は色を正確に合わせたい平面的なグラフィックだけに使いましょう。</li>
 <li>本物の太陽の数値でも大丈夫です。Sun Strength 約1000 W/m²、Exposure 約−8で物理的なカメラと同じふるまいになります。Exposure 0でStrength 3〜10でもほぼ同じ見た目になり、扱いやすいです。</li></ul>`)}
-${box('key', 'ja', `<p>ライトは光の出どころ（点・スポット・面・太陽）で違い、ローカルライトは1/d²で減衰し、やわらかい影は大きなライトから生まれる。レンダラーは上限のないリニアな光で計算し、ExposureとView Transform（AgX）がそれを0〜1の表示値に変える。レンズはピント距離以外のものを、焦点距離と絞りで大きくなる円でぼかす。</p>`)}`,
+${box('key', 'ja', `<p>ライトは光の出どころ（点・スポット・面・太陽）で違い、ローカルライトは1/d²で減衰し、やわらかい影は大きなライトから生まれる。ワールドはシーンを包む光の球で、HDRIはそれを正距円筒図法の画像（uは方位、vは地平線からの高さ）として記録し、明るい太陽とやわらかい空がいっしょにシーンを照らす。レンダラーは上限のないリニアな光で計算し、ExposureとView Transform（AgX）がそれを0〜1の表示値に変える。レンズはピント距離以外のものを、焦点距離と絞りで大きくなる円でぼかす。</p>`)}`,
   };
 
   APP.chapter({
     id: 'lighting',
-    num: 14,
+    num: 21,
     part: 3,
     title: { en: 'Lights, camera & colour', mn: 'Гэрэл, камер ба өнгө', ja: 'ライト・カメラ・色' },
     lead: {
-      en: 'Light types and the inverse-square law, why AgX exists, and how a lens decides what is sharp.',
-      mn: 'Гэрлийн төрөл ба урвуу квадратын хууль, AgX яагаад байдаг, дуран юуг хурц болгохыг хэрхэн шийддэг вэ.',
-      ja: 'ライトの種類と逆二乗の法則、AgXがある理由、レンズが何をシャープにするか。',
+      en: 'Light types and the inverse-square law, lighting from an HDRI, why AgX exists, and how a lens decides what is sharp.',
+      mn: 'Гэрлийн төрөл ба урвуу квадратын хууль, HDRI-ээр гэрэлтүүлэх, AgX яагаад байдаг, дуран юуг хурц болгохыг хэрхэн шийддэг вэ.',
+      ja: 'ライトの種類と逆二乗の法則、HDRIによる照明、AgXがある理由、レンズが何をシャープにするか。',
     },
-    blurb: { en: 'Point/Spot/Area/Sun, soft shadows, exposure, AgX, depth of field.', mn: 'Point/Spot/Area/Sun, зөөлөн сүүдэр, exposure, AgX, гүний хурц.', ja: 'Point/Spot/Area/Sun・やわらかい影・露出・AgX・被写界深度。' },
+    blurb: { en: 'Point/Spot/Area/Sun, soft shadows, World HDRI, equirectangular maps, exposure, AgX, depth of field.', mn: 'Point/Spot/Area/Sun, зөөлөн сүүдэр, World HDRI, equirectangular зураг, exposure, AgX, гүний хурц.', ja: 'Point/Spot/Area/Sun・やわらかい影・ワールドHDRI・正距円筒図法・露出・AgX・被写界深度。' },
     body,
-    widgets: { lightLab, toneLab, dofLab },
+    widgets: { lightLab, envmap, toneLab, dofLab },
   });
 })();

@@ -441,6 +441,157 @@
         v.line(Pole, pts[2], LO, 1, [3, 3]);
       },
     },
+    // origin, 3D cursor and transform gizmo on a cube
+    blender: {
+      cam: { dist: 7.4, yaw: -0.8, pitch: 0.42, target: [0.5, -0.4, 0.5] },
+      draw(v) {
+        for (let i = -3; i <= 3; i++) {
+          v.line([i, -3, 0], [i, 3, 0], LO);
+          v.line([-3, i, 0], [3, i, 0], LO);
+        }
+        const c = [0, 0, 0.8], verts = cube.v.map((p) => add(V3.scale(p, 0.8), c));
+        edges(cube, verts, v, HI, 1.2);
+        v.arrow(c, add(c, [1.6, 0, 0]), C.x, 1.6, 7);
+        v.arrow(c, add(c, [0, 1.6, 0]), C.y, 1.6, 7);
+        v.arrow(c, add(c, [0, 0, 1.6]), C.z, 1.6, 7);
+        v.dot(c, 3.5, ACC);
+        const cur = [1.5, -1.3, 0];
+        for (let k = 0; k < 12; k++) {
+          const a0 = (k / 12) * Math.PI * 2, a1 = ((k + 1) / 12) * Math.PI * 2;
+          v.line(add(cur, [0.35 * Math.cos(a0), 0.35 * Math.sin(a0), 0]), add(cur, [0.35 * Math.cos(a1), 0.35 * Math.sin(a1), 0]), k % 2 ? HI : C.x, 1.6);
+        }
+        v.line(add(cur, [-0.6, 0, 0]), add(cur, [0.6, 0, 0]), MID);
+        v.line(add(cur, [0, -0.6, 0]), add(cur, [0, 0.6, 0]), MID);
+      },
+    },
+    // a box whose top face is extruded
+    editmode: {
+      cam: { dist: 6.2, yaw: -0.75, pitch: 0.45, target: [0, 0, 0.7] },
+      draw(v) {
+        const base = Mesh.box(0, 0, 0.4, 1, 1, 0.4), top = Mesh.box(0, 0, 1.25, 0.6, 0.6, 0.45);
+        edges(base, base.v, v, MID, 1);
+        edges(top, top.v, v, ACC, 1.3);
+        [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([x, y]) => v.line([x, y, 0.8], [x * 0.6, y * 0.6, 0.8], ACC, 1));
+        v.poly([[-0.6, -0.6, 1.7], [0.6, -0.6, 1.7], [0.6, 0.6, 1.7], [-0.6, 0.6, 1.7]], ACCF, null);
+        base.v.forEach((p) => v.dot(p, 2, HI));
+        top.v.forEach((p) => v.dot(p, 2.6, ACC));
+      },
+    },
+    // a light ray scattered by a rough surface into a lobe
+    surfaces: {
+      cam: { dist: 6.4, yaw: -1.2, pitch: 0.3, target: [0, 0, 0.7] },
+      spin: 0.08,
+      draw(v) {
+        for (let i = -3; i <= 3; i++) {
+          v.line([i * 0.6, -1.8, 0], [i * 0.6, 1.8, 0], LO);
+          v.line([-1.8, i * 0.6, 0], [1.8, i * 0.6, 0], LO);
+        }
+        const O = [0, 0, 0], L = [-1.6, 0, 1.6];
+        v.arrow(L, O, '#ffe680', 1.6, 8);
+        v.arrow(O, [0, 0, 1.3], C.z, 1.3, 7);
+        for (let k = -4; k <= 4; k++) for (let j = -2; j <= 2; j++) {
+          const a = Math.PI / 4 + k * 0.09, b = j * 0.12, len = 1.9 * Math.exp(-(k * k + j * j) / 9);
+          v.line(O, [Math.sin(a) * Math.cos(b) * len, Math.sin(b) * len, Math.cos(a) * len], k === 0 && j === 0 ? ACC : 'rgba(255,166,77,.45)', k === 0 && j === 0 ? 1.6 : 1);
+        }
+        for (let k = 0; k < 9; k++) {
+          const x = -1.6 + k * 0.4;
+          v.line([x, 0, 0], [x + 0.2, 0, 0.08 * ((k % 3) - 1)], MID, 1);
+          v.line([x + 0.2, 0, 0.08 * ((k % 3) - 1)], [x + 0.4, 0, 0], MID, 1);
+        }
+      },
+    },
+    // a checker floor and its mip pyramid
+    textures: {
+      cam: { dist: 9.6, yaw: -0.6, pitch: 0.45, target: [-0.7, 1.1, 0.3] },
+      draw(v) {
+        for (let j = 0; j < 8; j++) for (let i = 0; i < 6; i++) if ((i + j) % 2 === 0) {
+          const x = -2.5 + i * 0.6, y = -2 + j * 0.6;
+          v.poly([[x, y, 0], [x + 0.6, y, 0], [x + 0.6, y + 0.6, 0], [x, y + 0.6, 0]], 'rgba(217,221,226,.16)', null);
+        }
+        v.poly([[-2.5, -2, 0], [1.1, -2, 0], [1.1, 2.8, 0], [-2.5, 2.8, 0]], null, MID, 1);
+        let z = 0.05, s = 1.1;
+        for (let l = 0; l < 5; l++) {
+          const c = [-0.7, 4.1, z];
+          v.poly([add(c, [-s / 2, -s / 2, 0]), add(c, [s / 2, -s / 2, 0]), add(c, [s / 2, s / 2, 0]), add(c, [-s / 2, s / 2, 0])], l === 2 ? ACCF : null, l === 2 ? ACC : HI, 1.2);
+          z += 0.45;
+          s /= 2;
+        }
+      },
+    },
+    // a sculpted sphere with a pulled-out bump and the brush circle
+    sculpt: {
+      cam: { dist: 5.2, yaw: -0.9, pitch: 0.3, target: [0, 0, 0] },
+      draw(v) {
+        const dir = V3.norm([0.25, 0, 1]);
+        const disp = (p) => {
+          const n = V3.norm(p), k = Math.max(0, V3.dot(n, dir));
+          return V3.scale(n, 1 + 0.4 * Math.pow(k, 12));
+        };
+        const S = Mesh.uvSphere(28, 14, 1), verts = S.v.map(disp);
+        edges(S, verts, v, MID, 0.8);
+        const c = V3.scale(dir, 1.22), [u, w] = (() => { const a = V3.norm(V3.cross(dir, [0, 0, 1])); return [a, V3.cross(dir, a)]; })();
+        ring(v, c, 0.45, u, w, ACC, 1.5);
+        v.arrow(V3.scale(dir, 1.05), V3.scale(dir, 1.9), ACC, 1.4, 7);
+      },
+    },
+    // a bouncing ball: same timing, eased spacing
+    timing: {
+      cam: { dist: 8.6, yaw: -1.5, pitch: 0.12, target: [0, 0, 1.1] },
+      spin: 0.05,
+      draw(v) {
+        v.line([-3.4, 0, 0], [3.4, 0, 0], MID, 1);
+        const N = 13;
+        for (let i = 0; i <= N; i++) {
+          const t = i / N, x = -3 + t * 6, h = 2.2 * Math.abs(Math.sin(t * Math.PI * 2));
+          const p = [x, 0, h + 0.28];
+          ring(v, p, 0.28, [1, 0, 0], [0, 0, 1], i === 4 ? ACC : i % 2 ? LO : HI, i === 4 ? 1.6 : 1, 24);
+        }
+        for (let i = 0; i <= 4; i++) {
+          const c = [-3 + i * 1.5, 0, -0.35], s = 0.1;
+          v.poly([add(c, [0, 0, s]), add(c, [s, 0, 0]), add(c, [0, 0, -s]), add(c, [-s, 0, 0])], i % 2 ? ACC : MID, null);
+        }
+      },
+    },
+    // a sun, a box and the shadow a shadow map gives it
+    realtime: {
+      cam: { dist: 7.6, yaw: -0.7, pitch: 0.4, target: [-0.6, -0.3, 1.1] },
+      draw(v) {
+        for (let i = -3; i <= 3; i++) {
+          v.line([i, -3, 0], [i, 3, 0], LO);
+          v.line([-3, i, 0], [3, i, 0], LO);
+        }
+        const L = V3.norm([-0.6, -0.4, 1]), b = Mesh.box(0, 0, 0.6, 0.5, 0.5, 0.6);
+        const proj = (p) => V3.sub(p, V3.scale(L, p[2] / L[2]));
+        v.poly([[-0.5, -0.5, 0], [0.5, -0.5, 0], proj([0.5, -0.5, 1.2]), proj([0.5, 0.5, 1.2]), proj([-0.5, 0.5, 1.2]), [-0.5, 0.5, 0]], 'rgba(0,0,0,.45)', null);
+        edges(b, b.v, v, HI, 1.2);
+        const S = V3.scale(L, 3.1);
+        v.dot(S, 6, '#ffe680');
+        // the shadow map: a small grid facing the scene from the sun
+        const a = V3.norm(V3.cross(L, [0, 0, 1])), w = V3.cross(a, L), m = V3.scale(L, 2.5);
+        for (let i = -2; i <= 2; i++) {
+          v.line(add(m, add(V3.scale(a, i * 0.25), V3.scale(w, -0.5))), add(m, add(V3.scale(a, i * 0.25), V3.scale(w, 0.5))), ACC, 1);
+          v.line(add(m, add(V3.scale(w, i * 0.25), V3.scale(a, -0.5))), add(m, add(V3.scale(w, i * 0.25), V3.scale(a, 0.5))), ACC, 1);
+        }
+        [[0.5, -0.5, 1.2], [-0.5, 0.5, 1.2], [0.5, 0.5, 1.2]].forEach((p) => v.line(add(p, V3.scale(L, 1.3)), proj(p), 'rgba(255,230,128,.35)', 1, [3, 4]));
+      },
+    },
+    // Blender's Z-up axes turned into an engine's Y-up axes
+    export: {
+      cam: { dist: 8.4, yaw: -1.3, pitch: 0.28, target: [0.2, 0, 0.9] },
+      spin: 0.06,
+      draw(v) {
+        const A = [-1.8, 0, 0.3], B = [1.8, 0, 0.3];
+        v.arrow(A, add(A, [1.3, 0, 0]), C.x, 1.5, 7);
+        v.arrow(A, add(A, [0, 1.3, 0]), C.y, 1.5, 7);
+        v.arrow(A, add(A, [0, 0, 1.3]), C.z, 1.5, 7);
+        v.arrow(B, add(B, [1.3, 0, 0]), C.x, 1.5, 7);
+        v.arrow(B, add(B, [0, 0, 1.3]), C.y, 1.5, 7);
+        v.arrow(B, add(B, [0, -1.3, 0]), C.z, 1.5, 7);
+        const verts = cube.v.map((p) => add(V3.scale(p, 0.35), [0, 0, 1.6]));
+        edges(cube, verts, v, HI, 1);
+        v.arrow([-0.7, 0, 0.9], [0.7, 0, 0.9], ACC, 1.6, 8);
+      },
+    },
     glossary: {
       cam: { dist: 6, yaw: -1.2, pitch: 0.75 },
       draw(v) {

@@ -495,7 +495,7 @@
   const body = {
     en: `
 <h2>Animation is numbers that change over time</h2>
-<p>A film is a fast slideshow: usually <strong>24 frames per second</strong> (fps), 25 or 30 for TV and video, and 60 or more for games. Each frame is a separate rendered image (chapter 9). To animate, you don't change the scene for every frame by hand. You set <strong>keyframes</strong>: “at frame 1, Location X is 0; at frame 40, it is 10.” The computer fills in all the frames between them. This is called <strong>interpolation</strong>, or <em>in-betweening</em> (“tweening”).</p>
+<p>A film is a fast slideshow: usually <strong>24 frames per second</strong> (fps), 25 or 30 for TV and video, and 60 or more for games. Each frame is a separate rendered image (chapter {{#render}}). To animate, you don't change the scene for every frame by hand. You set <strong>keyframes</strong>: “at frame 1, Location X is 0; at frame 40, it is 10.” The computer fills in all the frames between them. This is called <strong>interpolation</strong>, or <em>in-betweening</em> (“tweening”).</p>
 <p>Almost any property that has a number can be keyed: location, rotation, scale, a colour, a light's strength, a modifier setting. The value of one property over time, drawn as a graph, is called an <strong>F-curve</strong> (function curve). Blender's <strong>Graph Editor</strong> shows these curves. The <strong>Dope Sheet</strong> shows only <em>when</em> the keys are (diamonds), and the <strong>Timeline</strong> has the play controls and the current frame (the blue <em>playhead</em>).</p>
 <div data-w="keyframes"></div>
 ${box('try', 'en', `<ul><li>Look at the <b>motion path</b> above the ball. With <b>Linear</b>, the dots are evenly spaced: the ball moves at constant speed and starts and stops instantly, like a robot. With <b>Bezier</b>, the dots crowd together near each key: the ball <em>eases in</em> and <em>eases out</em>. Animators call this “slow in, slow out”, one of the classic 12 principles of animation.</li>
@@ -547,7 +547,7 @@ ${box('key', 'en', `<p>Animation = keyframes + interpolation (F-curves). Rigging
 
     mn: `
 <h2>Хөдөлгөөнт дүрс гэдэг нь цаг хугацаанд өөрчлөгддөг тоонууд</h2>
-<p>Кино бол хурдан слайд шоу: ихэвчлэн <strong>секундэд 24 кадр</strong> (fps), ТВ болон видеод 25 эсвэл 30, тоглоомд 60 ба түүнээс дээш. Кадр бүр тусдаа рендерлэсэн зураг (9-р бүлэг). Хөдөлгөөн хийхдээ та кадр бүрт үзэгдлийг гараар өөрчлөхгүй. <strong>Түлхүүр кадр</strong> (keyframe) тавина: «1-р кадрт Location X нь 0, 40-р кадрт 10». Компьютер тэдгээрийн хоорондох бүх кадрыг нөхнө. Үүнийг <strong>интерполяц</strong>, эсвэл <em>завсрын кадр</em> үүсгэх («tweening») гэнэ.</p>
+<p>Кино бол хурдан слайд шоу: ихэвчлэн <strong>секундэд 24 кадр</strong> (fps), ТВ болон видеод 25 эсвэл 30, тоглоомд 60 ба түүнээс дээш. Кадр бүр тусдаа рендерлэсэн зураг ({{#render}}-р бүлэг). Хөдөлгөөн хийхдээ та кадр бүрт үзэгдлийг гараар өөрчлөхгүй. <strong>Түлхүүр кадр</strong> (keyframe) тавина: «1-р кадрт Location X нь 0, 40-р кадрт 10». Компьютер тэдгээрийн хоорондох бүх кадрыг нөхнө. Үүнийг <strong>интерполяц</strong>, эсвэл <em>завсрын кадр</em> үүсгэх («tweening») гэнэ.</p>
 <p>Тоон утгатай бараг бүх шинж чанарт түлхүүр тавьж болно: байрлал, эргэлт, хэмжээ, өнгө, гэрлийн хүч, модификаторын тохиргоо. Нэг шинж чанарын цаг хугацааны туршах утгыг график болгон зурсныг <strong>F-curve</strong> (функцийн муруй) гэнэ. Blender-ийн <strong>Graph Editor</strong> эдгээр муруйг харуулна. <strong>Dope Sheet</strong> зөвхөн түлхүүрүүд <em>хэзээ</em> байгааг (ромбо) харуулах ба <strong>Timeline</strong> дээр тоглуулах товчнууд болон одоогийн кадр (цэнхэр <em>playhead</em>) байна.</p>
 <div data-w="keyframes"></div>
 ${box('try', 'mn', `<ul><li>Бөмбөгний дээрх <b>хөдөлгөөний зам</b>-ыг хар. <b>Linear</b> үед цэгүүд жигд зайтай: бөмбөг тогтмол хурдтай хөдөлж, робот шиг гэнэт хөдөлж эхлээд гэнэт зогсоно. <b>Bezier</b> үед цэгүүд түлхүүр бүрийн ойролцоо бөөгнөрнө: бөмбөг аажмаар хурдсаж (<em>ease in</em>), аажмаар удааширна (<em>ease out</em>). Аниматорууд үүнийг «slow in, slow out» гэдэг бөгөөд энэ нь хөдөлгөөнт дүрсийн сонгодог 12 зарчмын нэг.</li>
@@ -599,7 +599,7 @@ ${box('key', 'mn', `<p>Хөдөлгөөнт дүрс = түлхүүр кадр +
 
     ja: `
 <h2>アニメーションとは、時間とともに変わる数値</h2>
-<p>映画は高速なスライドショーです。ふつうは<strong>1秒あたり24フレーム</strong>（fps）、テレビや動画では25か30、ゲームでは60以上。各フレームは別々にレンダリングされた画像です（第9章）。アニメーションを作るとき、フレームごとにシーンを手で変えたりはしません。<strong>キーフレーム</strong>を打ちます：「1フレーム目で Location X は0、40フレーム目で10」。そのあいだのフレームはすべてコンピューターが埋めます。これを<strong>補間</strong>（中割り、トゥイーン）といいます。</p>
+<p>映画は高速なスライドショーです。ふつうは<strong>1秒あたり24フレーム</strong>（fps）、テレビや動画では25か30、ゲームでは60以上。各フレームは別々にレンダリングされた画像です（第{{#render}}章）。アニメーションを作るとき、フレームごとにシーンを手で変えたりはしません。<strong>キーフレーム</strong>を打ちます：「1フレーム目で Location X は0、40フレーム目で10」。そのあいだのフレームはすべてコンピューターが埋めます。これを<strong>補間</strong>（中割り、トゥイーン）といいます。</p>
 <p>数値を持つプロパティなら、ほぼ何にでもキーを打てます：位置、回転、スケール、色、ライトの強さ、モディファイアーの設定。1つのプロパティの値を時間に沿ってグラフにしたものを <strong>Fカーブ</strong>（関数カーブ）といいます。Blenderの <strong>Graph Editor</strong> はこのカーブを表示します。<strong>Dope Sheet</strong> はキーが<em>いつ</em>あるか（ひし形）だけを表示し、<strong>Timeline</strong> には再生ボタンと現在のフレーム（青い<em>再生ヘッド</em>）があります。</p>
 <div data-w="keyframes"></div>
 ${box('try', 'ja', `<ul><li>ボールの上の<b>モーションパス</b>を見てください。<b>Linear</b> では点が等間隔です。ボールは一定の速さで動き、ロボットのように急に動き出して急に止まります。<b>Bezier</b> では点が各キーの近くで詰まります。ボールはゆっくり加速し（<em>イーズイン</em>）、ゆっくり減速します（<em>イーズアウト</em>）。アニメーターはこれを「スローイン・スローアウト」と呼び、アニメーションの古典的な12原則の1つです。</li>
@@ -652,7 +652,7 @@ ${box('key', 'ja', `<p>アニメーション＝キーフレーム＋補間（F�
 
   APP.chapter({
     id: 'animation',
-    num: 11,
+    num: 18,
     part: 2,
     title: { en: 'Animation & rigging', mn: 'Хөдөлгөөнт дүрс ба rigging', ja: 'アニメーションとリギング' },
     lead: {

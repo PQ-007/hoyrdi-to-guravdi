@@ -286,7 +286,7 @@
     };
     const skin = (p, a) => {
       const wgt = weight(p[0]), q = rot2(p, [0, 0], a);
-      return [p[0] + (q[0] - p[0]) * wgt, p[1] + (q[1] - p[1]) * wgt]; // linear blend skinning (chapter 11)
+      return [p[0] + (q[0] - p[0]) * wgt, p[1] + (q[1] - p[1]) * wgt]; // linear blend skinning (chapter {{#animation}})
     };
     const area = (pts) => {
       let s = 0;
@@ -364,7 +364,7 @@
   const body = {
     en: `
 <h2>Beyond two bones: IK on a chain</h2>
-<p>Chapter 11 solved a two-bone arm exactly with the law of cosines. A spine, a tail, a tentacle or a crane arm has more bones, and then there are infinitely many poses that put the tip on the target. The solver has to pick one, and it does so <em>iteratively</em>: start from a guess, improve it, repeat until the tip is close enough. Two classic methods:</p>
+<p>Chapter {{#animation}} solved a two-bone arm exactly with the law of cosines. A spine, a tail, a tentacle or a crane arm has more bones, and then there are infinitely many poses that put the tip on the target. The solver has to pick one, and it does so <em>iteratively</em>: start from a guess, improve it, repeat until the tip is close enough. Two classic methods:</p>
 <ul><li><strong>CCD</strong> (Cyclic Coordinate Descent): go from the last joint to the first; at each joint, rotate everything below it so the tip points at the target. Simple, but the joints near the tip do most of the work, so chains curl.</li>
 <li><strong>FABRIK</strong> (Forward And Backward Reaching IK): forget angles and move points. <em>Backward</em>: put the tip on the target and drag each joint after it, keeping bone lengths. <em>Forward</em>: put the root back where it belongs and push the joints the other way. A few rounds and it converges, with the bend spread evenly.</li></ul>
 <p>An iterative solver needs a starting pose, and this is what the <strong>pole target</strong> is for: it says which way the chain should bend (which way a knee points). Without it, the solver starts from wherever the chain was last frame, and a small move of the target can flip the whole limb.</p>
@@ -386,7 +386,7 @@ ${box('try', 'en', `<ul><li>Drag the target around with <b>Track → Limit</b>: 
 
 <h2>Drivers: one value controls another</h2>
 <p>A <strong>driver</strong> replaces a property’s animation with a formula. It reads one or more <em>variables</em> (a bone’s rotation, an object’s distance, a custom property, the frame number) and an <em>expression</em> or a curve turns them into the value. A slider on a control bone opens a whole hand; a wheel’s rotation follows the car’s distance travelled; a gear turns another gear.</p>
-<p>The classic use in rigging is the <strong>corrective shape key</strong>. Linear blend skinning (chapter 11) averages vertex positions between two bones, so the inside of a bent elbow or knee collapses and loses volume (the “candy-wrapper” and “rubber hose” problems). A modeller sculpts the fixed shape once, as a shape key, and a driver turns it on exactly as much as the joint bends.</p>
+<p>The classic use in rigging is the <strong>corrective shape key</strong>. Linear blend skinning (chapter {{#animation}}) averages vertex positions between two bones, so the inside of a bent elbow or knee collapses and loses volume (the “candy-wrapper” and “rubber hose” problems). A modeller sculpts the fixed shape once, as a shape key, and a driver turns it on exactly as much as the joint bends.</p>
 <div data-w="driver"></div>
 ${box('try', 'en', `<ul><li>Choose <b>no driver</b> and bend the elbow to 150°: the inner side caves in and the area drops well below 100%.</li>
 <li>Choose <b>max(0, var − 0.6) × 1.3</b>: nothing happens until about 35°, then the correction fades in. The red dashed outline is what plain skinning would give.</li>
@@ -399,7 +399,7 @@ ${box('key', 'en', `<p>Chains longer than two bones are solved iteratively: CCD 
 
     mn: `
 <h2>Хоёр яснаас цааш: гинжин дээрх IK</h2>
-<p>11-р бүлэг хоёр ястай гарыг косинусын теоремоор яг шийдсэн. Нуруу, сүүл, тэмтрүүл, кран гар илүү олон ястай бөгөөд үзүүрийг зорилт дээр тавих тоо томшгүй олон байрлал бий. Шийдэгч нэгийг сонгох ёстой бөгөөд үүнийг <em>давталтаар</em> хийнэ: таамгаас эхэлж, сайжруулж, үзүүр хангалттай ойртох хүртэл давтана. Хоёр сонгодог арга:</p>
+<p>{{#animation}}-р бүлэг хоёр ястай гарыг косинусын теоремоор яг шийдсэн. Нуруу, сүүл, тэмтрүүл, кран гар илүү олон ястай бөгөөд үзүүрийг зорилт дээр тавих тоо томшгүй олон байрлал бий. Шийдэгч нэгийг сонгох ёстой бөгөөд үүнийг <em>давталтаар</em> хийнэ: таамгаас эхэлж, сайжруулж, үзүүр хангалттай ойртох хүртэл давтана. Хоёр сонгодог арга:</p>
 <ul><li><strong>CCD</strong> (Cyclic Coordinate Descent): сүүлийн үенээс эхний үе хүртэл явна; үе бүрт доорх бүх зүйлийг эргүүлж үзүүрийг зорилт руу чиглүүлнэ. Энгийн ч үзүүрт ойр үеүд ихэнх ажлыг хийх тул гинж мушгирна.</li>
 <li><strong>FABRIK</strong> (Forward And Backward Reaching IK): өнцгийг мартаж цэгүүдийг хөдөлгө. <em>Ухрах</em>: үзүүрийг зорилт дээр тавьж ясны уртыг хадгалан үе бүрийг араас нь чир. <em>Урагшлах</em>: үндсийг байранд нь буцааж үеүдийг нөгөө зүг түлх. Хэдэн удаа хийхэд нийлж, нугаралт жигд тархана.</li></ul>
 <p>Давталтат шийдэгчид эхлэх байрлал хэрэгтэй бөгөөд <strong>pole target</strong> үүнд зориулагдсан: гинж аль тийш нугарахыг (өвдөг аль зүг рүү харахыг) хэлнэ. Үүнгүйгээр шийдэгч өмнөх кадрт гинж хаана байснаас эхлэх ба зорилтын бага хөдөлгөөн бүх мөчийг эргүүлж болно.</p>
@@ -421,7 +421,7 @@ ${box('try', 'mn', `<ul><li><b>Track → Limit</b>-тэй үед зорилты�
 
 <h2>Driver: нэг утга нөгөөг удирдана</h2>
 <p><strong>Driver</strong> шинж чанарын анимэйшнийг томьёогоор солино. Нэг буюу хэд хэдэн <em>хувьсагч</em> (ясны эргэлт, объектын зай, өөрийн шинж чанар, кадрын дугаар) уншиж, <em>илэрхийлэл</em> эсвэл муруй тэдгээрийг утга болгоно. Удирдах яс дээрх гулсагч бүхэл гарыг дэлгэнэ; дугуйн эргэлт машины явсан замыг дагана; араа өөр араа эргүүлнэ.</p>
-<p>Rigging дэх сонгодог хэрэглээ бол <strong>засварын shape key</strong>. Шугаман холих skinning (11-р бүлэг) оройн байрлалыг хоёр ясны хооронд дундажладаг тул нугалсан тохой, өвдөгний дотор тал хонхойж эзэлхүүнээ алдана («чихрийн цаас», «резин хоолой» асуудал). Загварчлагч засварласан хэлбэрийг нэг удаа shape key болгон сийлж, driver үе нугарсан хэмжээгээр яг асаана.</p>
+<p>Rigging дэх сонгодог хэрэглээ бол <strong>засварын shape key</strong>. Шугаман холих skinning ({{#animation}}-р бүлэг) оройн байрлалыг хоёр ясны хооронд дундажладаг тул нугалсан тохой, өвдөгний дотор тал хонхойж эзэлхүүнээ алдана («чихрийн цаас», «резин хоолой» асуудал). Загварчлагч засварласан хэлбэрийг нэг удаа shape key болгон сийлж, driver үе нугарсан хэмжээгээр яг асаана.</p>
 <div data-w="driver"></div>
 ${box('try', 'mn', `<ul><li><b>driver-гүй</b>-г сонгоод тохойг 150° нугал: дотор тал хонхойж талбай 100%-иас нэлээд доош унана.</li>
 <li><b>max(0, var − 0.6) × 1.3</b>-ыг сонго: 35° орчим хүртэл юу ч болохгүй, дараа нь засвар аажмаар орно. Улаан тасархай хүрээ бол энгийн skinning-ийн гаргах зүйл.</li>
@@ -434,7 +434,7 @@ ${box('key', 'mn', `<p>Хоёроос олон ястай гинжийг дав�
 
     ja: `
 <h2>2本のボーンの先へ：チェーンのIK</h2>
-<p>第11章では2本のボーンの腕を余弦定理で正確に解きました。背骨、しっぽ、触手、クレーンのアームはもっと多くのボーンを持ち、先端をターゲットに置くポーズは無数にあります。ソルバーはそのうち1つを選ばなければならず、それを<em>反復</em>で行います。推測から始め、改善し、先端が十分近づくまでくり返します。代表的な2つの方法：</p>
+<p>第{{#animation}}章では2本のボーンの腕を余弦定理で正確に解きました。背骨、しっぽ、触手、クレーンのアームはもっと多くのボーンを持ち、先端をターゲットに置くポーズは無数にあります。ソルバーはそのうち1つを選ばなければならず、それを<em>反復</em>で行います。推測から始め、改善し、先端が十分近づくまでくり返します。代表的な2つの方法：</p>
 <ul><li><strong>CCD</strong>（Cyclic Coordinate Descent）：最後の関節から最初の関節へ進み、各関節でその先をすべて回して先端をターゲットへ向けます。単純ですが、先端に近い関節が仕事の大半をするので、チェーンが丸まります。</li>
 <li><strong>FABRIK</strong>（Forward And Backward Reaching IK）：角度は忘れて点を動かします。<em>後ろ向き</em>：先端をターゲットに置き、ボーンの長さを保ちながら各関節を引っぱっていく。<em>前向き</em>：根元を元の場所に戻し、関節を反対向きに押していく。数回で収束し、曲がりが均等に分かれます。</li></ul>
 <p>反復ソルバーには開始ポーズが必要で、そのためにあるのが<strong>ポールターゲット</strong>です。チェーンがどちらへ曲がるか（ひざがどちらを向くか）を指定します。これがないとソルバーは前のフレームの位置から始め、ターゲットを少し動かしただけで手足全体が反転することがあります。</p>
@@ -456,7 +456,7 @@ ${box('try', 'ja', `<ul><li><b>Track → Limit</b> でターゲットを動か�
 
 <h2>ドライバー：ある値が別の値を動かす</h2>
 <p><strong>ドライバー</strong>は、プロパティのアニメーションを式に置き換えます。1つ以上の<em>変数</em>（ボーンの回転、オブジェクト間の距離、カスタムプロパティ、フレーム番号）を読み、<em>式</em>やカーブがそれを値に変えます。コントロールボーンのスライダー1本で手全体が開く、車の走った距離にホイールの回転がついてくる、歯車が別の歯車を回す、などです。</p>
-<p>リギングでの定番の使い方が<strong>補正シェイプキー</strong>です。線形ブレンドスキニング（第11章）は頂点の位置を2本のボーンのあいだで平均するので、曲げたひじやひざの内側がつぶれて体積が減ります（「キャンディ包み」「ゴムホース」問題）。モデラーが直した形を一度シェイプキーとしてスカルプトし、ドライバーが関節の曲がった分だけそれをオンにします。</p>
+<p>リギングでの定番の使い方が<strong>補正シェイプキー</strong>です。線形ブレンドスキニング（第{{#animation}}章）は頂点の位置を2本のボーンのあいだで平均するので、曲げたひじやひざの内側がつぶれて体積が減ります（「キャンディ包み」「ゴムホース」問題）。モデラーが直した形を一度シェイプキーとしてスカルプトし、ドライバーが関節の曲がった分だけそれをオンにします。</p>
 <div data-w="driver"></div>
 ${box('try', 'ja', `<ul><li><b>ドライバーなし</b>でひじを150°曲げると、内側がへこみ、面積は100%を大きく下回ります。</li>
 <li><b>max(0, var − 0.6) × 1.3</b> を選ぶと、35°くらいまでは何も起きず、その後で補正がだんだん入ります。赤い点線は普通のスキニングだけの形です。</li>
@@ -470,7 +470,7 @@ ${box('key', 'ja', `<p>2本より長いチェーンは反復で解く。CCDは�
 
   APP.chapter({
     id: 'rigdeep',
-    num: 20,
+    num: 27,
     part: 4,
     title: { en: 'Rigging deeper: IK chains, constraints & drivers', mn: 'Rigging-ийг гүнзгийрүүлэх: IK гинж, constraint ба driver', ja: 'リギングをもっと深く：IKチェーン、コンストレイント、ドライバー' },
     lead: {

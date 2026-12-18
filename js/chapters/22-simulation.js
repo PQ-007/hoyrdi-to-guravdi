@@ -306,7 +306,7 @@
   const body = {
     en: `
 <h2>Simulation is stepping through time</h2>
-<p>Keyframes (chapter 11) say where things are. A <strong>simulation</strong> instead says <em>what rules</em> they follow and lets the computer work out where they end up. The state of every particle is its position and velocity. Each step, the simulator adds up the <strong>forces</strong> (gravity, springs, wind, collisions), turns them into acceleration with Newton’s a = F / m, and moves time forward by a small step Δt:</p>
+<p>Keyframes (chapter {{#animation}}) say where things are. A <strong>simulation</strong> instead says <em>what rules</em> they follow and lets the computer work out where they end up. The state of every particle is its position and velocity. Each step, the simulator adds up the <strong>forces</strong> (gravity, springs, wind, collisions), turns them into acceleration with Newton’s a = F / m, and moves time forward by a small step Δt:</p>
 <div class="eq">v ← v + a · Δt &nbsp;&nbsp;&nbsp; x ← x + v · Δt</div>
 <p>That is all a physics engine does, millions of times. Two consequences matter in Blender. First, frame 100 depends on frame 99, which depends on 98… so a simulation must be played from the start, and the results are stored in a <strong>cache</strong>. Second, Δt is a choice: Blender’s timeline runs at 24 frames per second, and each frame can be split into several <strong>substeps</strong>. Smaller steps cost time but give better answers.</p>
 
@@ -345,7 +345,7 @@ ${box('key', 'en', `<p>A simulation repeats one small step: add up forces, updat
 
     mn: `
 <h2>Симуляц бол цаг хугацааг алхам алхмаар туулах</h2>
-<p>Түлхүүр кадрууд (11-р бүлэг) юм хаана байгааг хэлдэг. Харин <strong>симуляц</strong> тэд <em>ямар дүрэм</em> дагахыг хэлээд хаана очихыг компьютерээр бодуулна. Бөөм бүрийн төлөв бол байрлал ба хурд. Алхам бүрт симулятор <strong>хүчнүүдийг</strong> (таталцал, пүрш, салхи, мөргөлдөөн) нэмж, Ньютоны a = F / m-ээр хурдатгал болгоод, цагийг жижиг Δt алхмаар урагшлуулна:</p>
+<p>Түлхүүр кадрууд ({{#animation}}-р бүлэг) юм хаана байгааг хэлдэг. Харин <strong>симуляц</strong> тэд <em>ямар дүрэм</em> дагахыг хэлээд хаана очихыг компьютерээр бодуулна. Бөөм бүрийн төлөв бол байрлал ба хурд. Алхам бүрт симулятор <strong>хүчнүүдийг</strong> (таталцал, пүрш, салхи, мөргөлдөөн) нэмж, Ньютоны a = F / m-ээр хурдатгал болгоод, цагийг жижиг Δt алхмаар урагшлуулна:</p>
 <div class="eq">v ← v + a · Δt &nbsp;&nbsp;&nbsp; x ← x + v · Δt</div>
 <p>Физикийн хөдөлгүүр сая сая удаа зөвхөн үүнийг л хийдэг. Blender-т хоёр үр дагавар чухал. Нэгд, 100-р кадр 99-өөс, тэр нь 98-аас… хамаардаг тул симуляцыг эхнээс нь тоглуулах ёстой ба үр дүн <strong>кэш</strong>-д хадгалагдана. Хоёрт, Δt бол сонголт: Blender-ийн цагийн шугам секундэд 24 кадраар явах ба кадр бүрийг хэд хэдэн <strong>substep</strong>-д хувааж болно. Жижиг алхам удаан ч илүү сайн хариу өгнө.</p>
 
@@ -384,7 +384,7 @@ ${box('key', 'mn', `<p>Симуляц нэг жижиг алхмыг давтд�
 
     ja: `
 <h2>シミュレーションは時間を1歩ずつ進めること</h2>
-<p>キーフレーム（第11章）は物が<em>どこにあるか</em>を指定します。<strong>シミュレーション</strong>は代わりに、物が<em>どんなルール</em>に従うかを指定し、最終的にどこへ行くかをコンピューターに計算させます。各粒子の状態は位置と速度です。シミュレーターは毎ステップ、<strong>力</strong>（重力、ばね、風、衝突）を足し合わせ、ニュートンの a = F / m で加速度に変え、時間を小さなステップ Δt だけ進めます：</p>
+<p>キーフレーム（第{{#animation}}章）は物が<em>どこにあるか</em>を指定します。<strong>シミュレーション</strong>は代わりに、物が<em>どんなルール</em>に従うかを指定し、最終的にどこへ行くかをコンピューターに計算させます。各粒子の状態は位置と速度です。シミュレーターは毎ステップ、<strong>力</strong>（重力、ばね、風、衝突）を足し合わせ、ニュートンの a = F / m で加速度に変え、時間を小さなステップ Δt だけ進めます：</p>
 <div class="eq">v ← v + a · Δt &nbsp;&nbsp;&nbsp; x ← x + v · Δt</div>
 <p>物理エンジンがやっているのは、これを何百万回もくり返すことだけです。Blenderでは2つのことが大事になります。1つ目、フレーム100はフレーム99に、99は98に…依存するので、シミュレーションは最初から再生しなければならず、結果は<strong>キャッシュ</strong>に保存されます。2つ目、Δtは選べます。Blenderのタイムラインは毎秒24フレームで進み、各フレームをいくつかの<strong>サブステップ</strong>に分けられます。ステップが小さいほど時間はかかりますが、答えは正確になります。</p>
 
@@ -424,7 +424,7 @@ ${box('key', 'ja', `<p>シミュレーションは小さな1歩のくり返し�
 
   APP.chapter({
     id: 'simulation',
-    num: 15,
+    num: 22,
     part: 3,
     title: { en: 'Physics & simulation', mn: 'Физик ба симуляц', ja: '物理演算とシミュレーション' },
     lead: {

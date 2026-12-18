@@ -487,7 +487,7 @@ ${box('key', 'ja', `<p>マテリアル＝面が光にどう反応するか（Pri
 
   APP.chapter({
     id: 'materials',
-    num: 10,
+    num: 13,
     part: 2,
     title: { en: 'Materials, UVs & textures', mn: 'Материал, UV ба текстур', ja: 'マテリアル・UV・テクスチャ' },
     lead: {

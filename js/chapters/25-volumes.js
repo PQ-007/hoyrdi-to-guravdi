@@ -344,7 +344,7 @@
   const body = {
     en: `
 <h2>Light inside things</h2>
-<p>So far every material has been a <em>surface</em>: light hits it and bounces off (chapter 10). Smoke, fog, clouds, fire, murky water, milk, skin and marble do not work like that. Light goes <em>into</em> them and travels some distance before something happens. Inside, tiny particles do one of two things to a ray: <strong>absorb</strong> it (the energy becomes heat and the medium looks dark, like soot) or <strong>scatter</strong> it into a new direction (the medium glows, like fog in headlights). Together these are the <strong>extinction</strong>, and its strength per metre is the <strong>density</strong> σ.</p>
+<p>So far every material has been a <em>surface</em>: light hits it and bounces off (chapter {{#materials}}). Smoke, fog, clouds, fire, murky water, milk, skin and marble do not work like that. Light goes <em>into</em> them and travels some distance before something happens. Inside, tiny particles do one of two things to a ray: <strong>absorb</strong> it (the energy becomes heat and the medium looks dark, like soot) or <strong>scatter</strong> it into a new direction (the medium glows, like fog in headlights). Together these are the <strong>extinction</strong>, and its strength per metre is the <strong>density</strong> σ.</p>
 
 <h2>Beer–Lambert: light fades exponentially</h2>
 <p>In each short distance ds, a fixed fraction σ·ds of the light that is still left gets removed. A fixed fraction of what remains, again and again, is exactly what an exponential does, so the share of light that makes it through a thickness d, the <strong>transmittance</strong>, is</p>
@@ -379,7 +379,7 @@ ${box('key', 'en', `<p>Inside a medium, light is absorbed or scattered with a st
 
     mn: `
 <h2>Юмны доторх гэрэл</h2>
-<p>Одоог хүртэл бүх материал <em>гадарга</em> байлаа: гэрэл тусаад ойно (10-р бүлэг). Утаа, манан, үүл, гал, булингартай ус, сүү, арьс, гантиг ингэж ажилладаггүй. Гэрэл тэдний <em>дотор</em> орж, ямар нэг зүйл тохиолдохоос өмнө тодорхой зай туулна. Дотор нь жижиг бөөмс цацрагт хоёрын нэгийг хийнэ: <strong>шингээнэ</strong> (энерги дулаан болж, орчин хар тортог шиг харанхуй харагдана) эсвэл шинэ чиглэлд <strong>сарниулна</strong> (машины гэрэлд манан шиг орчин гэрэлтэнэ). Хамтдаа эдгээрийг <strong>унтралт</strong> (extinction) гэх бөгөөд метр тутмын хүчийг <strong>нягт</strong> σ гэнэ.</p>
+<p>Одоог хүртэл бүх материал <em>гадарга</em> байлаа: гэрэл тусаад ойно ({{#materials}}-р бүлэг). Утаа, манан, үүл, гал, булингартай ус, сүү, арьс, гантиг ингэж ажилладаггүй. Гэрэл тэдний <em>дотор</em> орж, ямар нэг зүйл тохиолдохоос өмнө тодорхой зай туулна. Дотор нь жижиг бөөмс цацрагт хоёрын нэгийг хийнэ: <strong>шингээнэ</strong> (энерги дулаан болж, орчин хар тортог шиг харанхуй харагдана) эсвэл шинэ чиглэлд <strong>сарниулна</strong> (машины гэрэлд манан шиг орчин гэрэлтэнэ). Хамтдаа эдгээрийг <strong>унтралт</strong> (extinction) гэх бөгөөд метр тутмын хүчийг <strong>нягт</strong> σ гэнэ.</p>
 
 <h2>Бээр–Ламберт: гэрэл экспоненциалаар сулардаг</h2>
 <p>Богино зай ds бүрт үлдсэн гэрлийн тогтмол хувь σ·ds хасагдана. Үлдсэний тогтмол хувийг дахин дахин хасах нь яг экспоненциал тул d зузаанаар нэвтэрсэн гэрлийн хувь буюу <strong>нэвтрэлт</strong> (transmittance):</p>
@@ -414,7 +414,7 @@ ${box('key', 'mn', `<p>Орчин дотор гэрэл метр тутамд σ
 
     ja: `
 <h2>ものの中を進む光</h2>
-<p>ここまでの材質はすべて<em>表面</em>でした。光が当たって跳ね返ります（第10章）。煙、霧、雲、炎、濁った水、牛乳、肌、大理石はそうではありません。光はそれらの<em>中へ</em>入り、何かが起きるまでしばらく進みます。中では小さな粒子が光線に2つのうちどちらかをします。<strong>吸収</strong>（エネルギーが熱になり、すすのように暗く見える）か、新しい方向へ<strong>散乱</strong>（ヘッドライトの中の霧のように光って見える）。この2つを合わせて<strong>消散</strong>（extinction）と呼び、1 mあたりの強さが<strong>密度</strong> σ です。</p>
+<p>ここまでの材質はすべて<em>表面</em>でした。光が当たって跳ね返ります（第{{#materials}}章）。煙、霧、雲、炎、濁った水、牛乳、肌、大理石はそうではありません。光はそれらの<em>中へ</em>入り、何かが起きるまでしばらく進みます。中では小さな粒子が光線に2つのうちどちらかをします。<strong>吸収</strong>（エネルギーが熱になり、すすのように暗く見える）か、新しい方向へ<strong>散乱</strong>（ヘッドライトの中の霧のように光って見える）。この2つを合わせて<strong>消散</strong>（extinction）と呼び、1 mあたりの強さが<strong>密度</strong> σ です。</p>
 
 <h2>ベール＝ランベルト：光は指数関数的に弱まる</h2>
 <p>短い距離 ds ごとに、まだ残っている光の一定の割合 σ·ds が取り除かれます。残りの一定割合をくり返し取り除くのはまさに指数関数なので、厚さ d を通り抜ける光の割合、<strong>透過率</strong>は</p>
@@ -450,7 +450,7 @@ ${box('key', 'ja', `<p>媒質の中で光は1 mあたり σ の強さで吸収�
 
   APP.chapter({
     id: 'volumes',
-    num: 18,
+    num: 25,
     part: 4,
     title: { en: 'Volumes & subsurface scattering', mn: 'Эзлэхүүн ба гадаргын доорх сарнил', ja: 'ボリュームと表面下散乱' },
     lead: {

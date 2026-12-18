@@ -476,8 +476,8 @@
   const body = {
     en: `
 <h2>After the render: compositing</h2>
-<p>A render engine does not have to hand you one finished picture. It can also save the separate ingredients of that picture, called <strong>render passes</strong> (or AOVs), and the <strong>compositor</strong> mixes them again in a node tree, the same idea as shader nodes (chapter 13) but working on whole images. This is where films get their final look: colour grading, glow, depth fog, lens effects, combining a 3D render with filmed footage, fixing one object without rendering the shot again. A Cycles frame can take minutes; a compositing change takes a fraction of a second.</p>
-<p>Compositing happens on <em>linear, scene-referred</em> values (chapter 14), before the view transform. That is not a detail: adding light, blurring, or mixing two images only behaves like real light in linear values, and only HDR values above 1 can tell a lamp from a white wall.</p>
+<p>A render engine does not have to hand you one finished picture. It can also save the separate ingredients of that picture, called <strong>render passes</strong> (or AOVs), and the <strong>compositor</strong> mixes them again in a node tree, the same idea as shader nodes (chapter {{#nodes}}) but working on whole images. This is where films get their final look: colour grading, glow, depth fog, lens effects, combining a 3D render with filmed footage, fixing one object without rendering the shot again. A Cycles frame can take minutes; a compositing change takes a fraction of a second.</p>
+<p>Compositing happens on <em>linear, scene-referred</em> values (chapter {{#lighting}}), before the view transform. That is not a detail: adding light, blurring, or mixing two images only behaves like real light in linear values, and only HDR values above 1 can tell a lamp from a white wall.</p>
 
 <h2>Passes: the render taken apart</h2>
 <p>For every pixel, the path tracer already knows how much light arrived straight from a lamp (<b>Direct</b>), how much came after bounces (<b>Indirect</b>), and the surface colour it hit (<b>Color</b>), separately for diffuse, glossy and transmission. Stored as passes, they rebuild the beauty image exactly:</p>
@@ -512,8 +512,8 @@ ${box('key', 'en', `<p>The renderer can save the parts of an image (direct, indi
 
     mn: `
 <h2>Рендерийн дараа: compositing</h2>
-<p>Рендер хөдөлгүүр танд заавал нэг бэлэн зураг өгөх албагүй. Тэр зургийн тусдаа орцуудыг буюу <strong>рендер pass</strong>-уудыг (AOV) хадгалж чадах ба <strong>compositor</strong> тэдгээрийг зангилааны модонд дахин холино; энэ нь шэйдер зангилааны (13-р бүлэг) санаатай адил ч бүхэл зураг дээр ажиллана. Кино эцсийн төрхөө эндээс олдог: өнгө засвар, туяа, гүний манан, линзийн эффект, 3D рендерийг зураг авалттай нэгтгэх, кадрыг дахин рендерлэлгүйгээр нэг объектыг засах. Cycles-ийн нэг кадр хэдэн минут болж болох ч compositing-ийн өөрчлөлт секундын хэсэг л болно.</p>
-<p>Compositing <em>шугаман, үзэгдэлд суурилсан</em> утга дээр (14-р бүлэг), view transform-оос өмнө хийгдэнэ. Энэ бол жижиг зүйл биш: гэрэл нэмэх, бүдгэрүүлэх, хоёр зураг холих нь зөвхөн шугаман утгад жинхэнэ гэрэл шиг ажиллах ба зөвхөн 1-ээс дээш HDR утга чийдэнг цагаан ханаас ялгаж чадна.</p>
+<p>Рендер хөдөлгүүр танд заавал нэг бэлэн зураг өгөх албагүй. Тэр зургийн тусдаа орцуудыг буюу <strong>рендер pass</strong>-уудыг (AOV) хадгалж чадах ба <strong>compositor</strong> тэдгээрийг зангилааны модонд дахин холино; энэ нь шэйдер зангилааны ({{#nodes}}-р бүлэг) санаатай адил ч бүхэл зураг дээр ажиллана. Кино эцсийн төрхөө эндээс олдог: өнгө засвар, туяа, гүний манан, линзийн эффект, 3D рендерийг зураг авалттай нэгтгэх, кадрыг дахин рендерлэлгүйгээр нэг объектыг засах. Cycles-ийн нэг кадр хэдэн минут болж болох ч compositing-ийн өөрчлөлт секундын хэсэг л болно.</p>
+<p>Compositing <em>шугаман, үзэгдэлд суурилсан</em> утга дээр ({{#lighting}}-р бүлэг), view transform-оос өмнө хийгдэнэ. Энэ бол жижиг зүйл биш: гэрэл нэмэх, бүдгэрүүлэх, хоёр зураг холих нь зөвхөн шугаман утгад жинхэнэ гэрэл шиг ажиллах ба зөвхөн 1-ээс дээш HDR утга чийдэнг цагаан ханаас ялгаж чадна.</p>
 
 <h2>Pass: задалсан рендер</h2>
 <p>Пиксел бүрт path tracer чийдэнгээс шууд хэдий хэмжээний гэрэл ирснийг (<b>Direct</b>), ойлтын дараа хэд ирснийг (<b>Indirect</b>), тусан гадаргын өнгийг (<b>Color</b>) diffuse, glossy, transmission тус бүрээр аль хэдийн мэддэг. Pass болгон хадгалбал тэд гоо зургийг яг сэргээнэ:</p>
@@ -548,8 +548,8 @@ ${box('key', 'mn', `<p>Рендерлэгч зургийн хэсгүүдийг 
 
     ja: `
 <h2>レンダリングのあと：コンポジット</h2>
-<p>レンダーエンジンは完成した1枚の絵だけを渡す必要はありません。その絵の材料を別々に保存することもでき、それを<strong>レンダーパス</strong>（AOV）と呼びます。<strong>コンポジター</strong>はそれらをノードツリーでもう一度混ぜ合わせます。シェーダーノード（第13章）と同じ考え方ですが、扱うのは画像全体です。映画の最終的な見た目はここで決まります。カラーグレーディング、グロー、奥行きの霧、レンズ効果、3Dレンダーと実写の合成、ショットをレンダリングし直さずに1つのオブジェクトだけ直す、など。Cyclesの1フレームは数分かかることもありますが、コンポジットの変更は一瞬です。</p>
-<p>コンポジットは<em>リニアでシーン基準</em>の値（第14章）の上で、ビュー変換の前に行います。これは細かい話ではありません。光を足す、ぼかす、2枚を混ぜる、といった処理が本物の光のようにふるまうのはリニアな値だけで、ランプと白い壁を区別できるのは1を超えるHDRの値だけです。</p>
+<p>レンダーエンジンは完成した1枚の絵だけを渡す必要はありません。その絵の材料を別々に保存することもでき、それを<strong>レンダーパス</strong>（AOV）と呼びます。<strong>コンポジター</strong>はそれらをノードツリーでもう一度混ぜ合わせます。シェーダーノード（第{{#nodes}}章）と同じ考え方ですが、扱うのは画像全体です。映画の最終的な見た目はここで決まります。カラーグレーディング、グロー、奥行きの霧、レンズ効果、3Dレンダーと実写の合成、ショットをレンダリングし直さずに1つのオブジェクトだけ直す、など。Cyclesの1フレームは数分かかることもありますが、コンポジットの変更は一瞬です。</p>
+<p>コンポジットは<em>リニアでシーン基準</em>の値（第{{#lighting}}章）の上で、ビュー変換の前に行います。これは細かい話ではありません。光を足す、ぼかす、2枚を混ぜる、といった処理が本物の光のようにふるまうのはリニアな値だけで、ランプと白い壁を区別できるのは1を超えるHDRの値だけです。</p>
 
 <h2>パス：分解したレンダー</h2>
 <p>パストレーサーはピクセルごとに、ランプから直接届いた光（<b>Direct</b>）、跳ね返ってから届いた光（<b>Indirect</b>）、当たった表面の色（<b>Color</b>）を、拡散・光沢・透過それぞれについてすでに知っています。パスとして保存すれば、ビューティー画像をそのまま組み立て直せます：</p>
@@ -585,7 +585,7 @@ ${box('key', 'ja', `<p>レンダラーは画像の部品（光の種類ごとの
 
   APP.chapter({
     id: 'compositing',
-    num: 19,
+    num: 26,
     part: 4,
     title: { en: 'Compositing & render passes', mn: 'Compositing ба рендер pass', ja: 'コンポジットとレンダーパス' },
     lead: {

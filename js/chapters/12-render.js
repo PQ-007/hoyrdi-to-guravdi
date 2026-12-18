@@ -537,6 +537,184 @@
     });
   }
 
+
+  // ------------------------------------------------------------------ widget: fireflies from a caustic path, Clamp Indirect, Filter Glossy
+  function fireflies(el) {
+    const w = UI.frame(el, { aspect: 0.74, hint: { en: 'hover a pixel to see its samples', mn: 'пиксел дээр хулганаа аваачиж дээжийг нь хар', ja: 'ピクセルにホバーしてサンプルを見る' } });
+    const IW = 112, IH = 72, N = IW * IH;
+    const st = { spp: 64, r: 0.06, clampI: 0, filter: 0, caustics: true, view: 'render' };
+    const restart = () => (dirty = true);
+    let dirty = true;
+    UI.seg(w.controls, { label: { en: 'Samples', mn: 'Дээж', ja: 'サンプル数' }, options: [4, 16, 64, 256, 1024].map((v) => [v, String(v)]), value: st.spp, onChange: (v) => ((st.spp = v), restart()) });
+    UI.slider(w.controls, { label: { en: 'Lamp radius', mn: 'Чийдэнгийн радиус', ja: 'ライトの半径' }, min: 0.02, max: 0.5, step: 0.01, digits: 2, unit: ' m', value: st.r, onInput: (v) => ((st.r = v), restart()) });
+    UI.slider(w.controls, { label: { en: 'Clamp Indirect (0 = off)', mn: 'Clamp Indirect (0 = унтраах)', ja: 'Clamp Indirect（0 = オフ）' }, min: 0, max: 20, step: 0.5, digits: 1, value: st.clampI, onInput: (v) => ((st.clampI = v), restart()) });
+    UI.slider(w.controls, { label: 'Filter Glossy', min: 0, max: 1, step: 0.05, digits: 2, value: st.filter, onInput: (v) => ((st.filter = v), restart()) });
+    UI.toggle(w.controls, { label: { en: 'Refractive Caustics', mn: 'Refractive Caustics', ja: 'Refractive Caustics（屈折コースティクス）' }, value: st.caustics, onChange: (v) => ((st.caustics = v), restart()) });
+    UI.seg(w.controls, { label: { en: 'Show', mn: 'Харуулах', ja: '表示' }, options: [['render', L({ en: 'Render', mn: 'Рендер', ja: 'レンダー' })], ['ref', L({ en: 'Reference (∞ samples)', mn: 'Жишиг (∞ дээж)', ja: '正解（∞サンプル）' })]], value: st.view, onChange: (v) => (st.view = v) });
+
+    // the scene, as per-pixel quantities: a glass ball on a floor, a small lamp up and to the right
+    const BX = 60, BY = 30, BR = 13, SX = 46, SY = 50, SRX = 18, SRY = 9;
+    const D = new Float32Array(N), Kb = new Float32Array(N), onBall = new Uint8Array(N);
+    let K = new Float32Array(N), p = 0.01, sigma = 3;
+    function geometry() {
+      const soft = 1 + st.r * 14;
+      for (let j = 0; j < IH; j++) for (let i = 0; i < IW; i++) {
+        const k = j * IW + i, bx = (i - BX) / BR, by = (j - BY) / BR, br = Math.hypot(bx, by);
+        if (br < 1) {
+          onBall[k] = 1;
+          const hl = 2.2 * Math.exp(-((i - (BX + 5)) ** 2 + (j - (BY - 6)) ** 2) / (2 * (0.8 + st.r * 4) ** 2));
+          D[k] = 0.12 + 0.55 * br ** 4 + 0.22 * Math.max(0, by) + hl; // glass: dark middle, bright rim, the lamp's highlight
+          continue;
+        }
+        onBall[k] = 0;
+        const chk = ((i >> 3) + (j >> 3)) & 1 ? 0.5 : 0.42, light = 1 - 0.0035 * Math.hypot(i - 100, j - 0);
+        const se = Math.hypot((i - SX) / SRX, (j - SY) / SRY);
+        const inShadow = smooth(clamp((1.05 - se) * soft * 3, 0, 1));
+        D[k] = chk * (0.15 + 0.85 * light * (1 - 0.88 * inShadow));
+      }
+    }
+    const smooth = (t) => t * t * (3 - 2 * t);
+    function caustic() {
+      // the glass ball focuses the lamp into a small bright spot inside its shadow. Total energy stays the same, so a wider spot is dimmer.
+      const s0 = 3 + st.r * 12, fg = st.filter * 9;
+      sigma = Math.hypot(s0, fg);
+      p = clamp(0.55 * (st.r / 0.5) ** 2, 0.0006, 0.55) * (1 + st.filter * 5) ** 2;
+      p = Math.min(p, 0.8);
+      const A = 75; // energy of the caustic, in "pixel × brightness"
+      for (let j = 0; j < IH; j++) for (let i = 0; i < IW; i++) {
+        const k = j * IW + i, d2 = (i - (SX + 2)) ** 2 + ((j - (SY - 1)) * 1.6) ** 2;
+        const v = onBall[k] ? 0 : (A / (2 * Math.PI * sigma * sigma)) * Math.exp(-d2 / (2 * sigma * sigma));
+        K[k] = st.caustics ? v : 0;
+        Kb[k] = (A / (2 * Math.PI * s0 * s0)) * Math.exp(-d2 / (2 * s0 * s0)) * (onBall[k] ? 0 : 1); // unbiased, unfiltered
+      }
+    }
+    const G = 0.07; // ordinary diffuse bounce light: noisy but well behaved
+    const sum = new Float64Array(N);
+    let n = 0, probe = (SY - 1) * IW + SX + 2;
+    const probeSamples = [], probeHits = [];
+    function reset() {
+      geometry();
+      caustic();
+      sum.fill(0);
+      n = 0;
+      probeSamples.length = probeHits.length = 0;
+    }
+    function sampleOnce() {
+      const c = st.clampI > 0 ? st.clampI : Infinity;
+      for (let k = 0; k < N; k++) {
+        const direct = D[k] * (0.7 + 0.6 * Math.random());
+        let ind = onBall[k] ? 0 : 2 * G * Math.random();
+        const hit = K[k] > 0 && Math.random() < p;
+        if (hit) ind += K[k] / p; // a path that found the lamp through the glass: rare and huge
+        const v = direct + Math.min(ind, c);
+        sum[k] += v;
+        if (k === probe && probeSamples.length < 160) probeSamples.push(v), probeHits.push(hit);
+      }
+      n++;
+    }
+    // expected values (what infinitely many samples converge to)
+    const c = () => (st.clampI > 0 ? st.clampI : Infinity);
+    function expected(k, clamped = true) {
+      let e = D[k] + (onBall[k] ? 0 : G);
+      if (!K[k]) return e;
+      if (!clamped || !isFinite(c())) return e + K[k];
+      // E[min(G' + K/p·hit, c)] ≈ p·min(K/p, c) + (1−p)·G'  (G' is small, so ignore its overlap)
+      return D[k] + p * Math.min(K[k] / p + G, c()) + (1 - p) * G;
+    }
+    const truth = (k) => D[k] + (onBall[k] ? 0 : G) + Kb[k];
+
+    const off = document.createElement('canvas');
+    off.width = IW; off.height = IH;
+    const ox = off.getContext('2d'), img = ox.createImageData(IW, IH);
+    const disp = (x) => Math.round(255 * Math.min(1, Math.max(0, x)) ** (1 / 2.2));
+    let lay = null, hover = null;
+    UI.pointer(w.canvas, {
+      hover: (x, y) => pick(x, y),
+      down: (x, y) => pick(x, y),
+      drag: (x, y) => pick(x, y),
+    });
+    function pick(x, y) {
+      if (!lay) return;
+      const i = Math.floor((x - lay.x) / lay.s), j = Math.floor((y - lay.y) / lay.s);
+      if (i < 0 || j < 0 || i >= IW || j >= IH) return;
+      const k = j * IW + i;
+      if (k !== probe) { probe = k; probeSamples.length = probeHits.length = 0; hover = [i, j]; }
+    }
+
+    APP.anim(el, () => {
+      if (dirty) { reset(); dirty = false; }
+      const t0 = performance.now();
+      while (n < st.spp && performance.now() - t0 < 14) sampleOnce();
+      if (probeSamples.length < 160 && n >= st.spp) {
+        // keep collecting samples for the hovered pixel even after the render is done
+        const k = probe, cc = c();
+        for (let q = 0; q < 8 && probeSamples.length < 160; q++) {
+          let ind = onBall[k] ? 0 : 2 * G * Math.random();
+          const hit = K[k] > 0 && Math.random() < p;
+          if (hit) ind += K[k] / p;
+          probeSamples.push(D[k] * (0.7 + 0.6 * Math.random()) + Math.min(ind, cc));
+          probeHits.push(hit);
+        }
+      }
+      // image
+      let ff = 0;
+      for (let k = 0; k < N; k++) {
+        const v = st.view === 'ref' ? expected(k) : n ? sum[k] / n : 0;
+        if (st.view !== 'ref' && n && v > truth(k) + 0.6) ff++;
+        img.data[k * 4] = disp(v * 1.0); img.data[k * 4 + 1] = disp(v * 0.97); img.data[k * 4 + 2] = disp(v * 0.9); img.data[k * 4 + 3] = 255;
+      }
+      ox.putImageData(img, 0, 0);
+      const g = w.g, ctx = g.ctx, W = g.w, H = g.h;
+      g.begin(C.bg);
+      const s = (W - 24) / IW, x0 = 12, y0 = 12;
+      lay = { x: x0, y: y0, s };
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(off, x0, y0, IW * s, IH * s);
+      ctx.imageSmoothingEnabled = true;
+      const pi = probe % IW, pj = Math.floor(probe / IW);
+      ctx.strokeStyle = C.accent; ctx.lineWidth = 2;
+      ctx.strokeRect(x0 + pi * s - 1, y0 + pj * s - 1, s + 2, s + 2);
+
+      // the probe pixel's samples, on a log scale
+      const gy0 = y0 + IH * s + 34, gh = H - gy0 - 48, gx0 = 46, gw = W - gx0 - 14;
+      const LOG = (v) => Math.log10(Math.max(0.01, v));
+      const vMax = 3, vMin = -2;
+      const Y = (v) => gy0 + gh - ((LOG(v) - vMin) / (vMax - vMin)) * gh;
+      ctx.strokeStyle = C.grid2; ctx.lineWidth = 1; ctx.strokeRect(gx0, gy0, gw, gh);
+      [0.01, 0.1, 1, 10, 100, 1000].forEach((v) => {
+        UI.draw.line(ctx, gx0, Y(v), gx0 + gw, Y(v), C.grid, 1);
+        UI.draw.text(ctx, v >= 1 ? String(v) : String(v), gx0 - 6, Y(v), C.dim, { size: 10, align: 'right' });
+      });
+      UI.draw.text(ctx, L({ en: 'value of each sample of the outlined pixel (log scale)', mn: 'хүрээлсэн пикселийн дээж бүрийн утга (лог масштаб)', ja: '枠で囲んだピクセルの各サンプルの値（対数目盛り）' }), gx0, gy0 - 10, C.text, { size: 11 });
+      const bw = gw / 160;
+      probeSamples.forEach((v, q) => {
+        const big = probeHits[q];
+        ctx.fillStyle = big ? C.yellow : '#7f8a99';
+        ctx.fillRect(gx0 + q * bw, Y(v), Math.max(1, bw - 0.6), gy0 + gh - Y(v));
+      });
+      const ex = expected(probe), tr = truth(probe);
+      UI.draw.line(ctx, gx0, Y(tr), gx0 + gw, Y(tr), C.cyan, 1.5, [5, 3]);
+      UI.draw.text(ctx, L({ en: 'true pixel value', mn: 'пикселийн жинхэнэ утга', ja: 'ピクセルの本当の値' }) + ' ' + UI.f(tr, 2), gx0 + gw - 4, Y(tr) - 8, C.cyan, { size: 10, align: 'right', bg: C.bg });
+      if (st.clampI > 0) {
+        const cv = st.clampI + D[probe] * 1.3;
+        UI.draw.line(ctx, gx0, Y(cv), gx0 + gw, Y(cv), C.x, 1.5);
+        UI.draw.text(ctx, 'clamp', gx0 + 4, Y(cv) - 8, C.x, { size: 10, bg: C.bg });
+      }
+
+      // readout
+      const hits = probeHits.filter(Boolean).length;
+      const lostAll = (() => { let a = 0, b = 0; for (let k = 0; k < N; k++) if (Kb[k]) { a += Kb[k]; b += expected(k) - D[k] - (onBall[k] ? 0 : G); } return { a, b }; })();
+      const kept = lostAll.a ? (100 * lostAll.b) / lostAll.a : 100;
+      const est = n ? sum[probe] / n : 0;
+      w.readout.innerHTML = `<div class="calc wrap">${L({ en: 'samples', mn: 'дээж', ja: 'サンプル' })}: <b>${n}</b> / ${st.spp} &nbsp; ${L({ en: 'chance a path finds the lamp through the glass', mn: 'зам шилээр дамжин чийдэнг олох магадлал', ja: '経路がガラス越しにライトを見つける確率' })}: p ≈ <b>${UI.f(100 * p, p < 0.01 ? 2 : 1)}%</b><br>
+      ${L({ en: 'one such hit is worth', mn: 'ийм нэг тусалт', ja: 'その1回のヒットの値は' })} K/p ≈ <b>${UI.f(K[probe] / Math.max(p, 1e-9), 0)}</b>${L({ en: ' at this pixel', mn: ' (энэ пикселд)', ja: '（このピクセル）' })}</div>
+      <div class="calc wrap">${L({ en: 'outlined pixel', mn: 'хүрээлсэн пиксел', ja: '枠のピクセル' })}: ${L({ en: 'estimate', mn: 'тооцоо', ja: '推定' })} <b>${UI.f(est, 2)}</b> · ${L({ en: 'converges to', mn: 'нийлэх утга', ja: '収束先' })} <b>${UI.f(ex, 2)}</b> · ${L({ en: 'truth', mn: 'жинхэнэ', ja: '本当' })} <b>${UI.f(tr, 2)}</b><br>
+      ${L({ en: 'lamp hits in its last', mn: 'сүүлийн', ja: '直近' })} ${probeSamples.length} ${L({ en: 'samples', mn: 'дээжид чийдэн олсон', ja: 'サンプル中のヒット' })}: <b>${hits}</b></div>
+      <div class="calc wrap ${ff > 0 || kept < 97 || st.filter > 0 ? '' : 'muted'}">${st.view === 'ref' ? '' : `${L({ en: 'fireflies (pixels far too bright)', mn: 'галт хорхой (хэт тод пиксел)', ja: 'ファイアフライ（明るすぎるピクセル）' })}: <b>${ff}</b><br>`}
+      ${L({ en: 'caustic light kept (vs. the truth)', mn: 'үлдсэн caustic гэрэл (жинхэнэтэй харьцуулахад)', ja: '残ったコースティクスの光（本当の値と比べて）' })}: <b>${UI.f(kept, 0)}%</b>${!st.caustics ? ' — ' + L({ en: 'caustics are off: no noise, but the bright spot is gone', mn: 'caustics унтраалттай: шуугиангүй, гэхдээ тод толбо алга', ja: 'コースティクスがオフ：ノイズはないが、明るい点も消えた' }) : kept < 97 || st.filter > 0 ? ' — ' + L({ en: 'clean, but darker or blurrier than reality (biased)', mn: 'цэвэр, гэхдээ бодит байдлаас бараан эсвэл бүдэг (хазайлттай)', ja: 'きれいだが、現実より暗いかぼやけている（バイアスあり）' }) : ''}</div>`;
+    });
+  }
+
   // ------------------------------------------------------------------ text
   const settingsTable = {
     en: [['Render Engine', 'EEVEE (rasterized, fast), Cycles (path traced, physically accurate), Workbench (viewport look).'], ['Samples', 'Light paths per pixel. Separate values for the viewport and for the final render.'], ['Noise Threshold', 'Adaptive sampling: stop working on pixels that are already clean.'], ['Denoise', 'Clean the remaining noise with OpenImageDenoise or OptiX.'], ['Light Paths ▸ Max Bounces', 'How many times light may bounce (total, diffuse, glossy, transmission…). More = more realistic and slower.'], ['Resolution', 'Output Properties ▸ Format: pixel size and percentage.'], ['Device', 'CPU or GPU. Enable your graphics card in Preferences ▸ System.']],
@@ -578,6 +756,28 @@ ${box('try', 'en', `<ul><li>Watch the sample counter climb and the noise fall. C
 <li>Look at the <b>Albedo</b> and <b>Normal</b> passes: they are noise-free, and they are the hints the denoiser uses. <b>Depth</b> is the z-buffer from chapter 7.</li>
 <li>Change <b>Max Bounces</b> from 0 to 4: the shadows fill with bounced light, the floor near the red ball turns a little red (colour bleeding), and the mirror ball starts showing the other balls.</li></ul>`)}
 
+<h2>Light paths, bounces and fireflies</h2>
+<p>Every sample is a <strong>light path</strong>: camera → surface → surface → … → light. Renderers name each bounce by the kind of scattering that happened there, because each kind behaves differently:</p>
+<ul><li><b>Diffuse</b>: a matte surface sent the ray off in a random direction. Gives soft bounce light and colour bleeding.</li>
+<li><b>Glossy</b>: a mirror-like reflection, sharp or blurred by roughness.</li>
+<li><b>Transmission</b>: the ray went through glass or water and was bent (refraction).</li>
+<li><b>Volume</b> and <b>Transparent</b>: scattering inside smoke, and passing through alpha-transparent parts such as leaf cards.</li></ul>
+<p>Cycles lets you limit each kind separately under <b>Light Paths ▸ Max Bounces</b> (defaults: Total 12, Diffuse 4, Glossy 4, Transmission 12, Volume 0, Transparent 8). A path that runs out of bounces just stops and adds nothing, so a limit that is too low shows up as a specific mistake: black glass (Transmission too low, the ray never gets out of a thick bottle), dark mirror-in-mirror, or black leaves (Transparent too low). Each extra diffuse bounce usually adds less than the last, which is why 4 is enough for most rooms.</p>
+<h3>Why some pixels explode</h3>
+<p>A path tracer is fair on average, but not every path is equally easy to find. Light that goes <em>lamp → glass → floor → camera</em> (a <strong>caustic</strong>, the bright spot under a glass) can only be found by luck: from the floor the ray bounces in a random direction and must happen to go through the glass and hit the lamp. If that happens with a small probability p, the renderer must count each lucky hit as worth K / p, where K is the true light, so that the average still comes out right:</p>
+<div class="eq">estimate = (1/n) · Σ samples &nbsp;&nbsp; mean = K &nbsp;&nbsp; relative noise = √((1 − p) / (p · n))</div>
+<p>With p = 0.8% and 64 samples, most pixels find the lamp zero times (too dark) and a few find it once and get K / (p·n), many times too bright. Those lonely white dots are <strong>fireflies</strong>. They fade like 1/√n, so to get the noise down to 10% you would need about 100 / p ≈ 12,000 samples. The denoiser does not help much either: a single white dot looks like detail, not noise.</p>
+<p>The cures all make the rare path less rare or less extreme, and most of them trade a little truth for a lot less noise. An image that is clean but systematically wrong is called <strong>biased</strong>:</p>
+<ul><li><b>Bigger lights</b>: a bigger target raises p. Free and physically right, often the best fix.</li>
+<li><b>Clamp Indirect</b>: no single bounced sample may be brighter than c. Fireflies vanish, but the light they carried is lost, so caustics and bright bounce light get darker.</li>
+<li><b>Filter Glossy</b>: after a diffuse bounce, treat sharp glossy surfaces as slightly rough. The target gets bigger (p rises) and the caustic gets blurrier, but its total light is kept.</li>
+<li><b>Caustics off</b>: skip these paths entirely. No noise, and no bright spot at all.</li></ul>
+<div data-w="fireflies"></div>
+${box('try', 'en', `<ul><li>At 64 samples, look at the shadow of the glass ball: a sprinkle of white dots. The graph shows the outlined pixel’s samples: most are tiny, and once in a while a yellow one is a hundred times taller.</li>
+<li>Switch to <b>Reference</b> to see what the answer should be: a soft bright spot. Back in <b>Render</b>, step the samples up to 1024: the spot appears, still grainy.</li>
+<li>Set <b>Clamp Indirect</b> to 2: clean, but the readout says most of the caustic light is gone. At 10 (Blender’s default) the image keeps more light and is noisier.</li>
+<li>Instead, raise <b>Filter Glossy</b> to 0.5, or make the lamp bigger: the noise drops and all the light stays, spread over a softer spot.</li></ul>`)}
+
 <h2>Render settings you'll meet</h2>
 ${tbl('en')}
 <h3>Colour management</h3>
@@ -588,8 +788,9 @@ ${box('blender', 'en', `<ul>
 <li><kbd>F12</kbd> renders the current frame from the active camera; <kbd>Ctrl</kbd>+<kbd>F12</kbd> renders the animation. Save a still from the render window with <b>Image ▸ Save As</b>.</li>
 <li><b>Render Properties</b> (camera-back icon): engine, samples, denoising, light paths. <b>Output Properties</b> (printer icon): resolution, frame range, file format.</li>
 <li>For animations, render to an image sequence (PNG or EXR) rather than straight to a video file: a crash then won't throw away the whole render.</li>
-<li><kbd>Ctrl</kbd>+<kbd>B</kbd> in camera view sets a <b>render region</b> so you can test just part of the image.</li></ul>`)}
-${box('key', 'en', `<p>Viewport = fast interactive preview plus helper overlays. Render = final image from the camera. Rasterizers (EEVEE) project triangles onto pixels; path tracers (Cycles) trace light from the pixels back into the scene and average many noisy samples.</p>`)}`,
+<li><kbd>Ctrl</kbd>+<kbd>B</kbd> in camera view sets a <b>render region</b> so you can test just part of the image.</li>
+<li>Fireflies: Render Properties ▸ Light Paths ▸ <b>Clamping</b> (Direct 0 = off, Indirect 10 by default) and <b>Caustics</b> (Filter Glossy 1.0, Reflective, Refractive). Try a bigger light or Filter Glossy first; clamp last, and watch what gets darker.</li></ul>`)}
+${box('key', 'en', `<p>Viewport = fast interactive preview plus helper overlays. Render = final image from the camera. Rasterizers (EEVEE) project triangles onto pixels; path tracers (Cycles) trace light from the pixels back into the scene and average many noisy samples. Each kind of bounce (diffuse, glossy, transmission…) has its own limit; rare but bright paths such as caustics make fireflies, which clamping, Filter Glossy or bigger lights remove at the cost of a little bias.</p>`)}`,
 
     mn: `
 <h2>Хоёр өөр ажил</h2>
@@ -623,6 +824,28 @@ ${box('try', 'mn', `<ul><li>Дээжийн тоолуур өсөж, шуугиа
 <li><b>Albedo</b>, <b>Normal</b> давхаргуудыг хар: шуугиангүй бөгөөд denoiser ашигладаг сэжүүрүүд нь эд юм. <b>Depth</b> бол 7-р бүлгийн z-буфер.</li>
 <li><b>Max Bounces</b>-ийг 0-оос 4 болго: сүүдэр ойсон гэрлээр дүүрч, улаан бөмбөгний ойрх шал бага зэрэг улайж (color bleeding), толин бөмбөг бусад бөмбөгийг тусгаж эхэлнэ.</li></ul>`)}
 
+<h2>Гэрлийн зам, ойлт ба галт хорхой</h2>
+<p>Дээж бүр нэг <strong>гэрлийн зам</strong>: камер → гадаргуу → гадаргуу → … → гэрэл. Рендерлэгч ойлт бүрийг тэнд ямар төрлийн сарнилт болсноор нэрлэдэг, учир нь төрөл бүр өөрөөр ажилладаг:</p>
+<ul><li><b>Diffuse</b>: бүдэг гадаргуу цацрагийг санамсаргүй чиглэлд илгээсэн. Зөөлөн ойсон гэрэл ба өнгө нэвчилт өгнө.</li>
+<li><b>Glossy</b>: толь шиг ойлт, хурц эсвэл барзгар байдлаас болж бүдэг.</li>
+<li><b>Transmission</b>: цацраг шил, усаар нэвтэрч хугарсан (refraction).</li>
+<li><b>Volume</b> ба <b>Transparent</b>: утаан доторх сарнилт, навчны карт шиг alpha-тай тунгалаг хэсгээр нэвтрэх.</li></ul>
+<p>Cycles төрөл бүрийг <b>Light Paths ▸ Max Bounces</b>-д тусад нь хязгаарлах боломж өгнө (анхдагч: Total 12, Diffuse 4, Glossy 4, Transmission 12, Volume 0, Transparent 8). Ойлт нь дууссан зам зүгээр л зогсож, юу ч нэмэхгүй, тиймээс хэт бага хязгаар тодорхой алдаа болж харагдана: хар шил (Transmission бага, цацраг зузаан савнаас гарч чадахгүй), толин дотор харанхуй толь, эсвэл хар навч (Transparent бага). Нэмэлт diffuse ойлт бүр өмнөхөөсөө бага нэмдэг тул ихэнх өрөөнд 4 хангалттай.</p>
+<h3>Зарим пиксел яагаад «тэсэрдэг» вэ</h3>
+<p>Path tracer дунджаараа шударга, гэхдээ бүх замыг адилхан амархан олдоггүй. <em>Гэрэл → шил → шал → камер</em> гэж явдаг гэрэл (<strong>caustic</strong>, шилэн савны доорх тод толбо) зөвхөн азаар олдоно: шалнаас цацраг санамсаргүй чиглэлд ойгоод шилээр дамжин чийдэнг онох ёстой. Энэ нь бага p магадлалтай бол дундаж зөв гарахын тулд азтай тусалт бүрийг K / p гэж тоолох ёстой (K бол жинхэнэ гэрэл):</p>
+<div class="eq">тооцоо = (1/n) · Σ дээж &nbsp;&nbsp; дундаж = K &nbsp;&nbsp; харьцангуй шуугиан = √((1 − p) / (p · n))</div>
+<p>p = 0.8%, 64 дээжтэй үед ихэнх пиксел чийдэнг нэг ч удаа олохгүй (хэт бараан), цөөхөн нь нэг удаа олж K / (p·n) буюу хэд дахин хэт тод болно. Тэр ганц нэг цагаан цэгүүд бол <strong>галт хорхой</strong> (firefly). Тэд 1/√n-ээр л бүдгэрнэ, шуугианыг 10% болгоход ойролцоогоор 100 / p ≈ 12,000 дээж хэрэгтэй. Denoiser ч төдийлөн тусалдаггүй: ганц цагаан цэг шуугиан биш, нарийн ширийн мэт харагдана.</p>
+<p>Бүх эмчилгээ ховор замыг бага ховор эсвэл бага туйлширсан болгоно, ихэнх нь бага зэрэг үнэнийг их хэмжээний шуугианаар солино. Цэвэр боловч системтэйгээр буруу зургийг <strong>хазайлттай</strong> (biased) гэнэ:</p>
+<ul><li><b>Том гэрэл</b>: том бай p-г өсгөнө. Үнэгүй, физикийн хувьд зөв, ихэвчлэн хамгийн сайн шийдэл.</li>
+<li><b>Clamp Indirect</b>: ойсон нэг ч дээж c-ээс тод байж болохгүй. Галт хорхой алга болох ч тэдний авч явсан гэрэл алдагдаж, caustic ба тод ойсон гэрэл бараан болно.</li>
+<li><b>Filter Glossy</b>: diffuse ойлтын дараа хурц glossy гадаргууг бага зэрэг барзгар гэж үзнэ. Бай томорч (p өснө), caustic бүдэг болох ч нийт гэрэл хадгалагдана.</li>
+<li><b>Caustics унтраах</b>: эдгээр замыг бүр алгасна. Шуугиангүй, гэхдээ тод толбо ч үгүй.</li></ul>
+<div data-w="fireflies"></div>
+${box('try', 'mn', `<ul><li>64 дээжтэй үед шилэн бөмбөлгийн сүүдрийг хар: цагаан цэгүүд цацагдсан. График хүрээлсэн пикселийн дээжийг харуулна: ихэнх нь жижиг, хааяа нэг шар нь зуу дахин өндөр.</li>
+<li><b>Жишиг</b> руу шилжиж хариу ямар байх ёстойг хар: зөөлөн тод толбо. <b>Рендер</b> руу буцаж дээжийг 1024 болго: толбо гарч ирэх ч мөхлөгтэй хэвээр.</li>
+<li><b>Clamp Indirect</b>-ыг 2 болго: цэвэр, гэхдээ caustic гэрлийн ихэнх нь алга болсныг readout хэлнэ. 10 (Blender-ийн анхдагч) үед илүү их гэрэл үлдэж, илүү шуугиантай.</li>
+<li>Оронд нь <b>Filter Glossy</b>-г 0.5 болгох, эсвэл чийдэнг томруул: шуугиан буурч, бүх гэрэл хадгалагдан, илүү зөөлөн толбонд тархана.</li></ul>`)}
+
 <h2>Тааралдах рендерийн тохиргоонууд</h2>
 ${tbl('mn')}
 <h3>Өнгөний менежмент</h3>
@@ -633,8 +856,9 @@ ${box('blender', 'mn', `<ul>
 <li><kbd>F12</kbd> нь идэвхтэй камераас одоогийн кадрыг рендерлэнэ. <kbd>Ctrl</kbd>+<kbd>F12</kbd> анимацийг рендерлэнэ. Рендерийн цонхноос <b>Image ▸ Save As</b>-аар хадгална.</li>
 <li><b>Render Properties</b> (камерын арын дүрс): хөдөлгүүр, дээж, denoising, light paths. <b>Output Properties</b> (принтерийн дүрс): нягтрал, кадрын муж, файлын формат.</li>
 <li>Анимацийг видео файл руу шууд бус, зургийн дараалал (PNG эсвэл EXR) болгон рендерлэ: тэгвэл программ гацсан ч бүх рендер үрэгдэхгүй.</li>
-<li>Камерын харагдацад <kbd>Ctrl</kbd>+<kbd>B</kbd> нь <b>render region</b> тогтоож, зургийн зөвхөн хэсгийг туршиж болно.</li></ul>`)}
-${box('key', 'mn', `<p>Viewport = туслах overlay-тэй хурдан интерактив урьдчилсан харагдац. Рендер = камераас гаргасан эцсийн зураг. Растержуулагч (EEVEE) гурвалжнуудыг пиксел рүү проекцлоно. Path tracer (Cycles) пикселээс үзэгдэл рүү гэрлийг мөшгөж, олон шуугиантай дээжийг дундажлана.</p>`)}`,
+<li>Камерын харагдацад <kbd>Ctrl</kbd>+<kbd>B</kbd> нь <b>render region</b> тогтоож, зургийн зөвхөн хэсгийг туршиж болно.</li>
+<li>Галт хорхой: Render Properties ▸ Light Paths ▸ <b>Clamping</b> (Direct 0 = унтраалттай, Indirect анхдагчаар 10) ба <b>Caustics</b> (Filter Glossy 1.0, Reflective, Refractive). Эхлээд том гэрэл эсвэл Filter Glossy туршаад, clamp-ыг хамгийн сүүлд хэрэглэж, юу бараан болж байгааг ажигла.</li></ul>`)}
+${box('key', 'mn', `<p>Viewport = туслах overlay-тэй хурдан интерактив урьдчилсан харагдац. Рендер = камераас гаргасан эцсийн зураг. Растержуулагч (EEVEE) гурвалжнуудыг пиксел рүү проекцлоно. Path tracer (Cycles) пикселээс үзэгдэл рүү гэрлийг мөшгөж, олон шуугиантай дээжийг дундажлана. Ойлтын төрөл бүр (diffuse, glossy, transmission…) өөрийн хязгаартай; caustic шиг ховор боловч тод зам галт хорхой үүсгэдэг бөгөөд clamp, Filter Glossy эсвэл том гэрэл бага зэрэг хазайлтын үнээр тэднийг арилгана.</p>`)}`,
 
     ja: `
 <h2>2つの別々の仕事</h2>
@@ -668,6 +892,28 @@ ${box('try', 'ja', `<ul><li>サンプル数が増え、ノイズが減ってい�
 <li><b>Albedo</b> と <b>Normal</b> のパスを見てください。ノイズがなく、デノイザーが使うヒントになっています。<b>Depth</b> は第7章のZバッファです。</li>
 <li><b>Max Bounces</b> を0から4にしてみよう。影の中がバウンス光で明るくなり、赤い球の近くの床が少し赤くなり（カラーブリーディング）、鏡の球にほかの球が映るようになります。</li></ul>`)}
 
+<h2>光の経路、バウンス、ファイアフライ</h2>
+<p>1つのサンプルは1本の<strong>光の経路（ライトパス）</strong>です：カメラ → 面 → 面 → … → ライト。レンダラーは各バウンスを、そこで起きた散乱の種類で呼び分けます。種類ごとに振る舞いが違うからです：</p>
+<ul><li><b>Diffuse（拡散）</b>：マットな面が光線をランダムな方向へ送った。やわらかな照り返しと色かぶりを生む。</li>
+<li><b>Glossy（光沢）</b>：鏡のような反射。シャープか、ラフネスでぼける。</li>
+<li><b>Transmission（透過）</b>：光線がガラスや水を通り抜けて曲がった（屈折）。</li>
+<li><b>Volume</b> と <b>Transparent</b>：煙の中での散乱と、葉っぱのカードのようなアルファで透明な部分の通過。</li></ul>
+<p>Cyclesでは <b>Light Paths ▸ Max Bounces</b> で種類ごとに上限を決められます（初期値：Total 12、Diffuse 4、Glossy 4、Transmission 12、Volume 0、Transparent 8）。バウンスを使い切った経路はそこで止まり、何も足しません。だから上限が低すぎると決まった症状が出ます。黒いガラス（Transmissionが低く、厚い瓶から光線が出られない）、鏡の中の鏡が暗い、黒い葉っぱ（Transparentが低い）などです。拡散バウンスは1回増やすごとに効果が小さくなるので、たいていの部屋は4で足ります。</p>
+<h3>一部のピクセルが「爆発」する理由</h3>
+<p>パストレーサーは平均すれば正しいのですが、すべての経路が同じように見つかるわけではありません。<em>ライト → ガラス → 床 → カメラ</em>と進む光（<strong>コースティクス</strong>、グラスの下の明るい点）は運でしか見つかりません。床から光線がランダムな方向に跳ね、たまたまガラスを通ってライトに当たる必要があるからです。それが小さな確率pでしか起きないなら、平均が正しくなるように、当たり1回をK / p（Kは本当の光）として数えなければなりません：</p>
+<div class="eq">推定値 = (1/n) · Σ サンプル &nbsp;&nbsp; 平均 = K &nbsp;&nbsp; 相対ノイズ = √((1 − p) / (p · n))</div>
+<p>p = 0.8%、64サンプルなら、ほとんどのピクセルは一度もライトを見つけず（暗すぎ）、少数が1回だけ見つけてK / (p·n)、つまり何倍も明るくなります。このぽつんとした白い点が<strong>ファイアフライ</strong>（ホタル）です。1/√nでしか減らないので、ノイズを10%まで下げるには約100 / p ≈ 12,000サンプルが必要です。デノイザーもあまり助けになりません。ぽつんとした白い点はノイズではなく、細部のように見えるからです。</p>
+<p>対策はどれも、まれな経路を「まれでなくする」か「極端でなくする」もので、多くは少しの正しさと引き換えにノイズを大きく減らします。きれいだが系統的にずれている画像を<strong>バイアスがある</strong>と言います：</p>
+<ul><li><b>ライトを大きくする</b>：的が大きいとpが上がる。タダで物理的にも正しく、多くの場合いちばんの対策。</li>
+<li><b>Clamp Indirect</b>：跳ね返った光のサンプルは、どれもcより明るくできない。ファイアフライは消えるが、それが運んでいた光も失われ、コースティクスや明るい照り返しが暗くなる。</li>
+<li><b>Filter Glossy</b>：拡散バウンスの後では、シャープな光沢面を少しラフとして扱う。的が大きくなり（pが上がり）、コースティクスはぼけるが、光の総量は保たれる。</li>
+<li><b>コースティクスをオフ</b>：これらの経路を丸ごと省く。ノイズはなく、明るい点もなくなる。</li></ul>
+<div data-w="fireflies"></div>
+${box('try', 'ja', `<ul><li>64サンプルでガラス球の影を見よう：白い点が散らばっている。グラフは枠で囲んだピクセルのサンプル。ほとんどは小さく、ときどき黄色い1本が100倍も高い。</li>
+<li><b>正解</b>に切り替えると、本来の答え（やわらかい明るい点）が見える。<b>レンダー</b>に戻ってサンプルを1024にすると、点は現れるがまだザラザラ。</li>
+<li><b>Clamp Indirect</b>を2に：きれいになるが、コースティクスの光のほとんどが消えたと表示される。10（Blenderの初期値）なら光は多く残るが、ノイズも多い。</li>
+<li>代わりに<b>Filter Glossy</b>を0.5にするか、ライトを大きくしよう。ノイズが減り、光はすべて残って、やわらかい点に広がる。</li></ul>`)}
+
 <h2>よく見るレンダー設定</h2>
 ${tbl('ja')}
 <h3>カラーマネジメント</h3>
@@ -678,13 +924,14 @@ ${box('blender', 'ja', `<ul>
 <li><kbd>F12</kbd> でアクティブカメラから現在のフレームをレンダリング、<kbd>Ctrl</kbd>+<kbd>F12</kbd> でアニメーションをレンダリング。静止画はレンダーウィンドウの <b>Image ▸ Save As</b> で保存します。</li>
 <li><b>Render Properties</b>（カメラの背面アイコン）：エンジン、サンプル数、デノイズ、ライトパス。<b>Output Properties</b>（プリンターのアイコン）：解像度、フレーム範囲、ファイル形式。</li>
 <li>アニメーションは動画ファイルに直接ではなく、連番画像（PNGやEXR）で書き出しましょう。途中で落ちても、それまでのレンダリングが無駄になりません。</li>
-<li>カメラビューで <kbd>Ctrl</kbd>+<kbd>B</kbd> を押すと<b>レンダー領域</b>を指定でき、画像の一部だけを試しにレンダリングできます。</li></ul>`)}
-${box('key', 'ja', `<p>ビューポート＝補助表示つきの速いインタラクティブなプレビュー。レンダリング＝カメラから作る最終画像。ラスタライザー（EEVEE）は三角形をピクセルに投影し、パストレーサー（Cycles）はピクセルからシーンへ光をさかのぼって、ノイズのある多数のサンプルを平均します。</p>`)}`,
+<li>カメラビューで <kbd>Ctrl</kbd>+<kbd>B</kbd> を押すと<b>レンダー領域</b>を指定でき、画像の一部だけを試しにレンダリングできます。</li>
+<li>ファイアフライ対策：Render Properties ▸ Light Paths ▸ <b>Clamping</b>（Directは0 = オフ、Indirectは初期値10）と <b>Caustics</b>（Filter Glossy 1.0、Reflective、Refractive）。まずライトを大きくするかFilter Glossyを試し、クランプは最後に。何が暗くなるかを確認しよう。</li></ul>`)}
+${box('key', 'ja', `<p>ビューポート＝補助表示つきの速いインタラクティブなプレビュー。レンダリング＝カメラから作る最終画像。ラスタライザー（EEVEE）は三角形をピクセルに投影し、パストレーサー（Cycles）はピクセルからシーンへ光をさかのぼって、ノイズのある多数のサンプルを平均します。バウンスの種類（拡散・光沢・透過…）ごとに上限があり、コースティクスのようにまれだが明るい経路はファイアフライを生む。クランプ、Filter Glossy、大きなライトで、少しのバイアスと引き換えに消せる。</p>`)}`,
   };
 
   APP.chapter({
     id: 'render',
-    num: 9,
+    num: 12,
     part: 2,
     title: { en: 'Viewport vs. render', mn: 'Viewport ба рендер', ja: 'ビューポートとレンダリング' },
     lead: {
@@ -692,8 +939,8 @@ ${box('key', 'ja', `<p>ビューポート＝補助表示つきの速いインタ
       mn: 'Blender яагаад хурдан урьдчилсан харагдац, удаан эцсийн зурагтай вэ, Cycles шуугианыг хэрхэн гэрэл зураг болгодог вэ.',
       ja: 'Blenderに速いプレビューと遅い最終画像がある理由と、Cyclesがノイズを写真に変えるしくみ。',
     },
-    blurb: { en: 'Shading modes, overlays, EEVEE vs Cycles, samples, denoise.', mn: 'Сүүдэрлэлтийн горим, overlay, EEVEE ба Cycles, дээж, denoise.', ja: 'シェーディングモード・オーバーレイ・EEVEEとCycles・サンプル・デノイズ。' },
+    blurb: { en: 'Shading modes, overlays, EEVEE vs Cycles, samples, denoise, light paths, fireflies, clamping.', mn: 'Сүүдэрлэлтийн горим, overlay, EEVEE ба Cycles, дээж, denoise, гэрлийн зам, галт хорхой, clamp.', ja: 'シェーディングモード・オーバーレイ・EEVEEとCycles・サンプル・デノイズ・ライトパス・ファイアフライ・クランプ。' },
     body,
-    widgets: { viewportModes, rayDiagram, pathTracer },
+    widgets: { viewportModes, rayDiagram, pathTracer, fireflies },
   });
 })();

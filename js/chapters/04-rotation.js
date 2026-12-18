@@ -243,6 +243,116 @@
     });
   }
 
+  // ------------------------------------------------------------------ widget: Euler interpolation vs quaternion slerp
+  const Q = {
+    axis: (a, t) => [Math.cos(t / 2), a[0] * Math.sin(t / 2), a[1] * Math.sin(t / 2), a[2] * Math.sin(t / 2)],
+    mul: (a, b) => [a[0] * b[0] - a[1] * b[1] - a[2] * b[2] - a[3] * b[3], a[0] * b[1] + a[1] * b[0] + a[2] * b[3] - a[3] * b[2], a[0] * b[2] - a[1] * b[3] + a[2] * b[0] + a[3] * b[1], a[0] * b[3] + a[1] * b[2] - a[2] * b[1] + a[3] * b[0]],
+    dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3],
+    norm: (q) => {
+      const l = Math.hypot(...q) || 1;
+      return q.map((c) => c / l);
+    },
+    // XYZ Euler: X first, then Y, then Z  →  q = qz · qy · qx
+    euler: (x, y, z) => Q.mul(Q.axis([0, 0, 1], z), Q.mul(Q.axis([0, 1, 0], y), Q.axis([1, 0, 0], x))),
+    mat: (q) => {
+      const [w, x, y, z] = q;
+      return [1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y), 0, 2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x), 0, 2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y), 0, 0, 0, 0, 1];
+    },
+    slerp: (a, b, t) => {
+      const d = clamp(Q.dot(a, b), -1, 1);
+      if (Math.abs(d) > 0.9995) return Q.norm(a.map((c, i) => lerp(c, b[i], t)));
+      const om = Math.acos(d), s = Math.sin(om);
+      return a.map((c, i) => (Math.sin((1 - t) * om) * c + Math.sin(t * om) * b[i]) / s);
+    },
+  };
+  function slerp(el) {
+    const w = UI.frame(el, { aspect: 0.72, hint: { en: 'drag to orbit', mn: 'чирж эргүүлнэ', ja: 'ドラッグで回転' } });
+    const view = new View3D(w.canvas, { g: w.g, dist: 10, yaw: -0.65, pitch: 0.4, target: [0, 0, 0] });
+    const plane = Mesh.airplane();
+    const partCol = ['#c9d1db', '#5fa8ff', '#ff7a7a', '#7fd17f', '#ffb347'];
+    const st = { b: [-60, 70, 160], t: 0, play: true, show: 'slerp', short: true };
+    UI.seg(w.controls, { label: { en: 'Interpolate with', mn: 'Интерполяц хийх арга', ja: '補間の方法' }, options: [['euler', { en: 'Euler angles (lerp each)', mn: 'Эйлерийн өнцөг (тус бүрийг lerp)', ja: 'オイラー角（それぞれlerp）' }], ['slerp', { en: 'Quaternion slerp', mn: 'Кватернион slerp', ja: 'クォータニオン slerp' }]], value: st.show, onChange: (v) => (st.show = v) });
+    [0, 1, 2].forEach((k) =>
+      UI.slider(w.controls, { label: `${L({ en: 'End pose', mn: 'Төгсгөлийн pose', ja: '終わりのポーズ' })} <b class="${'xyz'[k]}">${'XYZ'[k]}</b>`, min: -180, max: 180, step: 1, digits: 0, unit: '°', value: st.b[k], color: [C.x, C.y, C.z][k], onInput: (v) => (st.b[k] = v) })
+    );
+    const tS = UI.slider(w.controls, { label: 't', min: 0, max: 1, step: 0.01, value: 0, onInput: (v) => ((st.t = v), (st.play = false)) });
+    UI.toggle(w.controls, { label: { en: 'Shortest way (flip q₁ if q₀·q₁ < 0)', mn: 'Хамгийн богино зам (q₀·q₁ < 0 бол q₁-ийг урвуулах)', ja: '最短経路（q₀·q₁ < 0 なら q₁ を反転）' }, value: st.short, onChange: (v) => (st.short = v) });
+    const row = UI.row(w.controls);
+    UI.button(row, { en: '▶ Play', mn: '▶ Тоглуулах', ja: '▶ 再生' }, () => (st.play = true));
+    const q0 = [1, 0, 0, 0], NOSE = [0, 1.6, 0];
+    const qB = () => {
+      const q = Q.euler(st.b[0] * DEG, st.b[1] * DEG, st.b[2] * DEG);
+      return st.short && Q.dot(q0, q) < 0 ? q.map((c) => -c) : q;
+    };
+    const atEuler = (t) => M4.euler(lerp(0, st.b[0], t) * DEG, lerp(0, st.b[1], t) * DEG, lerp(0, st.b[2], t) * DEG, 'XYZ');
+    const atSlerp = (t) => Q.mat(Q.slerp(q0, qB(), t));
+    // how far the orientation actually turns along a path, in degrees
+    const travel = (fn) => {
+      let sum = 0, prev = null;
+      for (let k = 0; k <= 120; k++) {
+        const M = fn(k / 120), n = [M4.dir(M, [0, 1, 0]), M4.dir(M, [0, 0, 1])];
+        if (prev) {
+          // angle between successive orientations from their nose and up vectors
+          const tr = (V3.dot(prev[0], n[0]) + V3.dot(prev[1], n[1]) + V3.dot(V3.cross(prev[0], prev[1]), V3.cross(n[0], n[1])) - 1) / 2;
+          sum += Math.acos(clamp(tr, -1, 1));
+        }
+        prev = n;
+      }
+      return sum / DEG;
+    };
+    let tm = 0, lastKey = '', trav = null;
+    APP.anim(el, (t, dt) => {
+      if (st.play) {
+        tm += dt / 3;
+        st.t = Math.min(1, (tm % 1.35));
+        tS.set(st.t);
+      } else tm = st.t;
+      view.update(dt);
+      view.begin();
+      // a faint sphere the nose moves on
+      for (let a = 0; a < 3; a++) {
+        let prev = null;
+        for (let k = 0; k <= 48; k++) {
+          const u = (k / 48) * 2 * Math.PI, c = Math.cos(u) * 1.6, s2 = Math.sin(u) * 1.6, p = a === 0 ? [c, s2, 0] : a === 1 ? [c, 0, s2] : [0, c, s2];
+          if (prev) view.line(prev, p, 'rgba(255,255,255,.08)', 1);
+          prev = p;
+        }
+      }
+      // both nose paths
+      [['euler', C.accent], ['slerp', C.cyan]].forEach(([m, col]) => {
+        let prev = null;
+        for (let k = 0; k <= 60; k++) {
+          const p = M4.point(m === 'euler' ? atEuler(k / 60) : atSlerp(k / 60), NOSE);
+          if (prev) view.line(prev, p, col, m === st.show ? 2.6 : 1.2, m === st.show ? null : [4, 4]);
+          prev = p;
+        }
+      });
+      const M = st.show === 'euler' ? atEuler(st.t) : atSlerp(st.t);
+      view.zmesh([{ mesh: plane, M, color: (i) => partCol[plane.part[i]] }]);
+      view.dot(M4.point(M, NOSE), 4, '#fff');
+      view.label(M4.point(atSlerp(1), NOSE), L({ en: 'end', mn: 'төгсгөл', ja: '終わり' }), C.text, { size: 11 });
+      view.label(NOSE, L({ en: 'start', mn: 'эхлэл', ja: 'はじめ' }), C.text, { size: 11 });
+      const key = JSON.stringify([st.b, st.short, st.show]) + st.t.toFixed(2);
+      if (key !== lastKey) {
+        const bk = JSON.stringify([st.b, st.short]);
+        if (!trav || trav.k !== bk) trav = { k: bk, e: travel(atEuler), s: travel(atSlerp) };
+        lastKey = key;
+        const b = qB(), d = Q.dot(q0, b), om = Math.acos(clamp(d, -1, 1)), qt = Q.slerp(q0, b, st.t), fq = (q) => `(${q.map((c) => UI.f(c, 2)).join(', ')})`;
+        w.readout.innerHTML =
+          `<div class="calc wrap">q = (cos ½θ, sin ½θ · ${L({ en: 'axis', mn: 'тэнхлэг', ja: '軸' })})</div>` +
+          `<div class="calc wrap">q₀ = ${fq(q0)}<br>q₁ = ${fq(b)}</div>` +
+          `<div class="calc wrap">q₀·q₁ = cos Ω = ${UI.f(d, 3)} → Ω = ${UI.f(om / DEG, 1)}° · ${L({ en: 'total turn', mn: 'нийт эргэлт', ja: '全体の回転' })} 2Ω = ${UI.f((2 * om) / DEG, 1)}°</div>` +
+          `<div class="calc wrap">slerp: q(t) = [sin((1−t)Ω)·q₀ + sin(tΩ)·q₁] / sin Ω<br>q(${UI.f(st.t, 2)}) = ${fq(qt)}</div>` +
+          `<div class="calc wrap">${L({ en: 'how far the plane actually turns', mn: 'онгоц үнэндээ хэр эргэх вэ', ja: '飛行機が実際に回る量' })}: <span style="color:${C.accent}">Euler ${UI.f(trav.e, 0)}°</span> · <span style="color:${C.cyan}">slerp ${UI.f(trav.s, 0)}°</span></div>` +
+          `<div class="calc wrap muted">${L(
+            st.short || d >= 0
+              ? { en: 'Slerp turns around one fixed axis at a steady speed, so it covers the smallest possible angle. Lerping three Euler angles separately wanders off on a detour, speeds up and slows down.', mn: 'Slerp нэг тогтмол тэнхлэгийг тойрон жигд хурдтай эргэх тул боломжит хамгийн бага өнцгийг туулна. Эйлерийн гурван өнцгийг тусад нь lerp хийвэл тойруу замаар төөрч, хурдсаж, удааширна.', ja: 'slerp は1本の決まった軸のまわりを一定の速さで回るので、できるだけ小さい角度ですむ。3つのオイラー角を別々に lerp すると、寄り道し、速くなったり遅くなったりする。' }
+              : { en: 'q and −q are the same rotation. Without the flip, slerp goes from q₀ to the far copy and turns the long way round: more than 180°.', mn: 'q ба −q нь ижил эргэлт. Урвуулахгүй бол slerp q₀-оос холын хуулбар руу явж, урт замаар тойрно: 180°-аас их.', ja: 'q と −q は同じ回転。反転しないと slerp は遠いほうのコピーへ向かい、遠回りする：180°より大きい。' }
+          )}</div>`;
+      }
+    });
+  }
+
   // ------------------------------------------------------------------ text
   const m2 = UI.mat([['cos θ', '−sin θ'], ['sin θ', 'cos θ']], { cell: (r, c) => (c ? 'cy' : 'cx') });
   const rx = UI.mat([['1', '0', '0'], ['0', 'cos θ', '−sin θ'], ['0', 'sin θ', 'cos θ']]);
@@ -289,12 +399,23 @@ ${box('try', 'en', `<ul><li>Move one slider at a time and watch which numbers in
 
 <h2>Gimbal lock and quaternions</h2>
 <p>Euler angles are easy for people (three sliders), but they have this flaw called <strong>gimbal lock</strong>, and they can make animations between two rotations wobble in strange ways. So 3D programs also offer <strong>quaternions</strong>: four numbers (w, x, y, z) that describe “turn by some angle around one single axis”. They never lock and they blend smoothly, but they are hard to read. <strong>Axis Angle</strong> stores that axis and angle directly.</p>
+<p>Here is what the four numbers are. To turn by angle θ around a unit axis a:</p>
+<p class="eq">q = (w, x, y, z) = (cos ½θ, a·sin ½θ)</p>
+<p>A point v is rotated by v′ = q·v·q⁻¹, where v is written as the quaternion (0, v) and the product is the quaternion product, a rule for multiplying 4-number values. Because q appears twice, each copy turns by only half the angle. That is why the formula uses ½θ. It also means q and −q give exactly the same rotation: a full 360° turn takes q to −q, and only 720° brings it back to q. Two rotations combine by multiplying: q = q₂·q₁ means “q₁ first, then q₂”, the same order as matrices.</p>
+<p>Quaternions earn their keep in animation. Every unit quaternion is a point on a sphere in 4D, and the best path between two orientations is the arc of that sphere between them. <strong>Slerp</strong> (spherical linear interpolation) walks along that arc at constant speed:</p>
+<p class="eq">q(t) = [sin((1−t)Ω)·q₀ + sin(tΩ)·q₁] / sin Ω, &nbsp; cos Ω = q₀·q₁</p>
+<p>The result turns around one fixed axis at an even speed, through the smallest possible angle (2Ω). If q₀·q₁ is negative, one of them is negated first so the turn goes the short way. Interpolating the three Euler angles separately has none of these properties.</p>
+<div data-w="slerp"></div>
+${box('try', 'en', `<ul><li>Press Play with <b>Euler angles</b>, then with <b>Quaternion slerp</b>. The orange line is the nose’s path for Euler, the cyan line for slerp. Slerp travels the short arc; Euler takes a detour and turns much further in total (see the readout).</li>
+<li>Set the end pose to X = 0, Y = 0, Z = 90°. Now both paths are the same: with one axis there is nothing to disagree about.</li>
+<li>Turn off <b>Shortest way</b> with the default end pose: slerp now goes the long way round, because q₁ and −q₁ are the same orientation reached from opposite sides.</li></ul>`)}
 ${box('blender', 'en', `<ul>
 <li><kbd>R</kbd> rotates. <kbd>R</kbd> <kbd>Z</kbd> <kbd>45</kbd> <kbd>Enter</kbd> turns 45° around Z. Press <kbd>R</kbd> twice for free “trackball” rotation.</li>
 <li><kbd>N</kbd> ▸ <b>Item</b> ▸ <b>Rotation</b> shows the Euler angles in degrees. The drop-down below is the <b>Rotation Mode</b>: XYZ Euler (default), the other five orders, Axis Angle, and Quaternion (WXYZ).</li>
-<li>Animators often change the Euler order or switch a bone to Quaternion to avoid gimbal lock on joints like shoulders.</li>
+<li>Animators often change the Euler order or switch a bone to Quaternion to avoid gimbal lock on joints like shoulders. Bones are Quaternion by default; objects are XYZ Euler.</li>
+<li>Blender keys a quaternion as four separate F-curves (W, X, Y, Z) and normalises the result. Between close keys this is very near slerp; for big turns, add a key in between.</li>
 <li>Internally Blender also keeps the full 4×4 matrix. In Python: <code>bpy.context.object.matrix_world</code>.</li></ul>`)}
-${box('key', 'en', `<p>Rotation = sine and cosine from the unit circle. The columns of a rotation matrix are where the axes point after rotating. 3D rotations combine three of them, and the order matters.</p>`)}`,
+${box('key', 'en', `<p>Rotation = sine and cosine from the unit circle. The columns of a rotation matrix are where the axes point after rotating. 3D rotations combine three of them, and the order matters. A quaternion (cos ½θ, a·sin ½θ) stores one axis and angle; q and −q are the same rotation, and slerp blends two of them along the shortest arc at constant speed.</p>`)}`,
 
     mn: `
 <h2>Яагаад синус, косинус гэж?</h2>
@@ -332,12 +453,23 @@ ${box('try', 'mn', `<ul><li>Нэг удаад нэг гулсагч хөдөлг
 
 <h2>Гимбал түгжрэл ба кватернион</h2>
 <p>Эйлерийн өнцгүүд хүнд ойлгомжтой (гурван гулсагч), гэхдээ <strong>гимбал түгжрэл</strong> (gimbal lock) гэх энэ дутагдалтай, мөн хоёр эргэлтийн хоорондох анимацийг хачин долгилуулж болдог. Тиймээс 3D программууд <strong>кватернион</strong> (quaternion) бас санал болгодог: «нэг тэнхлэгийг тойруулан тодорхой өнцгөөр эргүүл» гэдгийг дүрслэх дөрвөн тоо (w, x, y, z). Тэд хэзээ ч түгжрэхгүй, жигд холилддог боловч уншихад хэцүү. <strong>Axis Angle</strong> нь тэр тэнхлэг, өнцгийг шууд хадгалдаг.</p>
+<p>Дөрвөн тоо гэж юу вэ гэвэл: нэгж тэнхлэг a-г тойруулан θ өнцгөөр эргүүлэхэд</p>
+<p class="eq">q = (w, x, y, z) = (cos ½θ, a·sin ½θ)</p>
+<p>v цэгийг v′ = q·v·q⁻¹-ээр эргүүлнэ; энд v-г (0, v) кватернион гэж бичих ба үржвэр нь кватернионы үржвэр, дөрвөн тоот утгыг үржүүлэх дүрэм. q хоёр удаа орох тул хуулбар бүр өнцгийн зөвхөн хагасаар эргүүлнэ. Томъёо ½θ ашигладаг шалтгаан энэ. Мөн q ба −q яг ижил эргэлт өгнө гэсэн үг: бүтэн 360° эргэлт q-г −q болгох ба зөвхөн 720° л q руу буцаана. Хоёр эргэлтийг үржүүлж нийлүүлнэ: q = q₂·q₁ нь «эхлээд q₁, дараа нь q₂», матрицтай ижил дараалал.</p>
+<p>Кватернион анимейшнд өөрийгөө зөвтгөнө. Нэгж кватернион бүр 4D бөмбөрцөг дээрх цэг бөгөөд хоёр чиглэлийн хоорондох хамгийн сайн зам нь тэдгээрийн хоорондох тэр бөмбөрцгийн нум. <strong>Slerp</strong> (spherical linear interpolation) тэр нумын дагуу тогтмол хурдтай алхана:</p>
+<p class="eq">q(t) = [sin((1−t)Ω)·q₀ + sin(tΩ)·q₁] / sin Ω, &nbsp; cos Ω = q₀·q₁</p>
+<p>Үр дүн нь нэг тогтмол тэнхлэгийг тойрон жигд хурдтай, боломжит хамгийн бага өнцгөөр (2Ω) эргэнэ. q₀·q₁ сөрөг бол эргэлт богино замаар явахын тулд аль нэгийг нь эхлээд сөрөг болгоно. Эйлерийн гурван өнцгийг тусад нь интерполяц хийхэд эдгээр шинж нэг нь ч байхгүй.</p>
+<div data-w="slerp"></div>
+${box('try', 'mn', `<ul><li><b>Эйлерийн өнцөг</b>-тэй, дараа нь <b>Кватернион slerp</b>-тэй Тоглуулах дар. Улбар шар шугам нь Эйлерийн, цэнхэр нь slerp-ийн хамрын зам. Slerp богино нумаар явна; Эйлер тойруу замаар явж нийтдээ хамаагүй их эргэнэ (readout-ыг хар).</li>
+<li>Төгсгөлийн pose-ыг X = 0, Y = 0, Z = 90° болго. Одоо хоёр зам ижил: нэг тэнхлэгтэй үед санал зөрөх зүйл алга.</li>
+<li>Анхдагч төгсгөлийн pose-той <b>Хамгийн богино зам</b>-ыг унтраа: slerp одоо урт замаар тойрно, учир нь q₁ ба −q₁ эсрэг талаас хүрсэн ижил чиглэл.</li></ul>`)}
 ${box('blender', 'mn', `<ul>
 <li><kbd>R</kbd> эргүүлнэ. <kbd>R</kbd> <kbd>Z</kbd> <kbd>45</kbd> <kbd>Enter</kbd> нь Z-ийг тойруулан 45° эргүүлнэ. <kbd>R</kbd>-г хоёр дарвал чөлөөт «trackball» эргүүлэлт болно.</li>
 <li><kbd>N</kbd> ▸ <b>Item</b> ▸ <b>Rotation</b> нь Эйлерийн өнцгүүдийг градусаар харуулна. Доорх сонголт бол <b>Rotation Mode</b>: XYZ Euler (анхдагч), бусад таван дараалал, Axis Angle, Quaternion (WXYZ).</li>
-<li>Аниматорууд мөр гэх мэт үе дээр гимбал түгжрэлээс зайлсхийхийн тулд Эйлерийн дарааллыг өөрчлөх эсвэл ясыг Quaternion болгох нь элбэг.</li>
+<li>Аниматорууд мөр гэх мэт үе дээр гимбал түгжрэлээс зайлсхийхийн тулд Эйлерийн дарааллыг өөрчлөх эсвэл ясыг Quaternion болгох нь элбэг. Яс анхдагчаар Quaternion; объект XYZ Euler.</li>
+<li>Blender кватернионыг дөрвөн тусдаа F-curve (W, X, Y, Z) болгон түлхүүрлэж, үр дүнг нормчилно. Ойрхон түлхүүрүүдийн хооронд энэ нь slerp-тэй маш ойр; том эргэлтэд дунд нь түлхүүр нэм.</li>
 <li>Blender дотроо бүтэн 4×4 матрицыг бас хадгалдаг. Python-д: <code>bpy.context.object.matrix_world</code>.</li></ul>`)}
-${box('key', 'mn', `<p>Эргүүлэлт = нэгж тойргийн синус, косинус. Эргүүлэлтийн матрицын баганууд нь эргэсний дараа тэнхлэгүүд хаашаа чиглэснийг харуулна. 3D эргүүлэлт гурвыг нь нийлүүлдэг бөгөөд дараалал чухал.</p>`)}`,
+${box('key', 'mn', `<p>Эргүүлэлт = нэгж тойргийн синус, косинус. Эргүүлэлтийн матрицын баганууд нь эргэсний дараа тэнхлэгүүд хаашаа чиглэснийг харуулна. 3D эргүүлэлт гурвыг нь нийлүүлдэг бөгөөд дараалал чухал. Кватернион (cos ½θ, a·sin ½θ) нэг тэнхлэг, өнцгийг хадгална; q ба −q ижил эргэлт, slerp хоёрыг хамгийн богино нумаар тогтмол хурдтай холино.</p>`)}`,
 
     ja: `
 <h2>なぜサインとコサイン？</h2>
@@ -375,12 +507,23 @@ ${box('try', 'ja', `<ul><li>スライダーを1つずつ動かし、Rのどの�
 
 <h2>ジンバルロックとクォータニオン</h2>
 <p>オイラー角は人間にはわかりやすい（スライダー3本）のですが、この<strong>ジンバルロック</strong>という欠点があり、2つの回転のあいだのアニメーションが妙にぐらつくこともあります。そこで3Dソフトは<strong>クォータニオン</strong>（四元数）も用意しています。「1本の軸のまわりにある角度だけ回す」を表す4つの数 (w, x, y, z) です。ロックせず、なめらかに補間できますが、人間には読みにくいのが難点です。<strong>Axis Angle</strong>（軸と角度）は、その軸と角度を直接保存します。</p>
+<p>4つの数の正体はこうです。単位軸 a のまわりに角度 θ だけ回すとき：</p>
+<p class="eq">q = (w, x, y, z) = (cos ½θ, a·sin ½θ)</p>
+<p>点 v は v′ = q·v·q⁻¹ で回ります。v はクォータニオン (0, v) として書き、積はクォータニオンの積（4つの数の組どうしのかけ算の規則）です。q が2回出てくるので、それぞれが角度の半分ずつ回します。式が ½θ を使うのはそのためです。これは q と −q がまったく同じ回転になることも意味します。360°回すと q は −q になり、720°でやっと q に戻ります。2つの回転はかけ算で合成します。q = q₂·q₁ は「先に q₁、次に q₂」で、行列と同じ順番です。</p>
+<p>クォータニオンが本領を発揮するのはアニメーションです。単位クォータニオンはどれも4次元の球面上の点で、2つの向きの間のいちばん良い道は、その球面上の2点を結ぶ弧です。<strong>slerp</strong>（球面線形補間）はその弧を一定の速さで進みます：</p>
+<p class="eq">q(t) = [sin((1−t)Ω)·q₀ + sin(tΩ)·q₁] / sin Ω、 cos Ω = q₀·q₁</p>
+<p>結果は1本の決まった軸のまわりを一定の速さで、できるだけ小さい角度（2Ω）で回ります。q₀·q₁ が負なら、近いほうを回るよう、先に片方の符号を反転します。3つのオイラー角を別々に補間しても、こうした性質はひとつもありません。</p>
+<div data-w="slerp"></div>
+${box('try', 'ja', `<ul><li><b>オイラー角</b>で再生し、次に<b>クォータニオン slerp</b>で再生しましょう。オレンジの線がオイラーの、シアンの線が slerp の機首の軌跡です。slerp は短い弧を進み、オイラーは寄り道して全体でずっと多く回ります（表示を見よう）。</li>
+<li>終わりのポーズを X = 0、Y = 0、Z = 90° に。2つの軌跡は同じになります。軸が1本なら意見が分かれる余地がありません。</li>
+<li>既定の終わりのポーズで<b>最短経路</b>をオフにすると、slerp は遠回りします。q₁ と −q₁ は、反対側からたどり着く同じ向きだからです。</li></ul>`)}
 ${box('blender', 'ja', `<ul>
 <li><kbd>R</kbd> で回転。<kbd>R</kbd> <kbd>Z</kbd> <kbd>45</kbd> <kbd>Enter</kbd> でZ軸まわりに45°回ります。<kbd>R</kbd> を2回押すと自由な「トラックボール」回転になります。</li>
 <li><kbd>N</kbd> ▸ <b>Item</b> ▸ <b>Rotation</b> にオイラー角が度で表示されます。その下のメニューが <b>Rotation Mode</b>：XYZ Euler（初期値）、ほかの5つの順序、Axis Angle、Quaternion (WXYZ)。</li>
-<li>アニメーターは、肩などの関節でジンバルロックを避けるために、オイラー順序を変えたりボーンをクォータニオンにしたりします。</li>
+<li>アニメーターは、肩などの関節でジンバルロックを避けるために、オイラー順序を変えたりボーンをクォータニオンにしたりします。ボーンの既定はクォータニオン、オブジェクトは XYZ Euler です。</li>
+<li>Blenderはクォータニオンを4本の別々のFカーブ（W, X, Y, Z）としてキーにし、結果を正規化します。近いキーの間ではほぼ slerp と同じ。大きく回すときは途中にキーを足しましょう。</li>
 <li>Blenderは内部で4×4行列も持っています。Pythonでは <code>bpy.context.object.matrix_world</code>。</li></ul>`)}
-${box('key', 'ja', `<p>回転＝単位円のサインとコサイン。回転行列の列は、回転後に軸が向いている方向。3Dの回転は3つを組み合わせたもので、順番が重要です。</p>`)}`,
+${box('key', 'ja', `<p>回転＝単位円のサインとコサイン。回転行列の列は、回転後に軸が向いている方向。3Dの回転は3つを組み合わせたもので、順番が重要です。クォータニオン (cos ½θ, a·sin ½θ) は1本の軸と角度を表し、q と −q は同じ回転。slerp は2つを最短の弧に沿って一定の速さで混ぜる。</p>`)}`,
   };
 
   APP.chapter({
@@ -393,8 +536,8 @@ ${box('key', 'ja', `<p>回転＝単位円のサインとコサイン。回転行
       mn: 'Синус, косинус хаанаас гаралтай, эргүүлэлтийн матриц хэрхэн ажилладаг вэ.',
       ja: 'サインとコサインの正体と、回転行列のほんとうのしくみ。',
     },
-    blurb: { en: 'Unit circle, rotation matrix, Euler angles, gimbal lock.', mn: 'Нэгж тойрог, эргүүлэлтийн матриц, Эйлерийн өнцөг, гимбал түгжрэл.', ja: '単位円・回転行列・オイラー角・ジンバルロック。' },
+    blurb: { en: 'Unit circle, rotation matrix, Euler angles, gimbal lock, quaternions & slerp.', mn: 'Нэгж тойрог, эргүүлэлтийн матриц, Эйлерийн өнцөг, гимбал түгжрэл, кватернион ба slerp.', ja: '単位円・回転行列・オイラー角・ジンバルロック・クォータニオンとslerp。' },
     body,
-    widgets: { unitCircle, rotate2d, rotate3d },
+    widgets: { unitCircle, rotate2d, rotate3d, slerp },
   });
 })();

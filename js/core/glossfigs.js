@@ -1393,6 +1393,609 @@
     s += bone2(S([-2.1, 0]), S([0, 0]), 'h') + bone2(S([0, 0]), S([2.1 * Math.cos(a), 2.1 * Math.sin(a)]), 'h');
     return s + tx([156, 84], '+ fix', 'ta', 'end') + tx([156, 96], 'skin only', 'tx sm', 'end');
   };
+
+  // ---- rotation (added)
+  F['Slerp'] = () => {
+    const c = [80, 96], r = 78, a0 = 0.32 * Math.PI, a1 = 0.68 * Math.PI, p0 = polar(c, r, a1), p1 = polar(c, r, a0);
+    let s = arc(c, r, a0 - 0.08, a1 + 0.08, 'l') + pl([p0, p1], 'm ds');
+    for (let i = 0; i <= 6; i++) {
+      const t = i / 6, q = lerp2(p0, p1, t), d = Math.hypot(q[0] - c[0], q[1] - c[1]);
+      const n = [c[0] + ((q[0] - c[0]) / d) * r, c[1] + ((q[1] - c[1]) / d) * r];
+      s += dot(q, 1.5, 'fm') + dot(polar(c, r, a1 + (a0 - a1) * t), 2.6) + (i % 3 === 0 ? '' : pl([q, n], 'm w0'));
+    }
+    s += pl([c, p0], 'l w0') + pl([c, p1], 'l w0') + arc(c, 16, a0, a1, 'm');
+    return s + tx(add2(p0, [-4, -7]), 'q₀', 'th', 'end') + tx(add2(p1, [4, -7]), 'q₁', 'th', 'start') + tx([80, 74], 'Ω', 'tm') + tx([80, 12], 'equal angles', 'ta sm');
+  };
+
+  // ---- blender
+  F['Editor / area'] = () => {
+    let s = rect(4, 6, 152, 88, 'fb', 3) + rect(4, 6, 152, 88, 'l', 3);
+    const area = (x, y, w, h, hot) => rect(x, y, w, h, 'fl', 2) + rect(x, y, w, 6, 'fm', 1.5) + (hot ? rect(x, y, w, h, 'a', 2) : '');
+    s += area(7, 9, 104, 62, true) + area(114, 9, 39, 30) + area(114, 42, 39, 49) + area(7, 74, 104, 17);
+    s += grid2(14, 30, 104, 66, 9, 'l w0');
+    const P = cam({ s: 9, cx: 58, cy: 46 });
+    s += solid(P, CUBE, { cls: 'fb h' });
+    for (let i = 0; i < 4; i++) s += rect(118, 19 + i * 5, 24 - i * 3, 2, 'fm');
+    for (let i = 0; i < 6; i++) s += rect(118, 53 + i * 6, 31, 3, 'fm');
+    for (let i = 0; i < 9; i++) s += pl([[16 + i * 11, 83], [16 + i * 11, 88]], 'm w0');
+    s += rect(9, 10, 8, 4, 'fA', 1) + pl([[46, 82], [46, 90]], 'a');
+    return s;
+  };
+  F['Data-block / users'] = () => {
+    const chip = (x, y, w, label, cls) => rect(x, y, w, 15, 'fl', 3) + rect(x, y, w, 15, cls, 3) + tx([x + w / 2, y + 10.5], label, 'th sm');
+    let s = chip(6, 14, 40, 'Cube', 'h') + chip(6, 64, 40, 'Cube.001', 'h') + chip(64, 39, 40, 'Mesh', 'a') + chip(118, 39, 36, 'Mat', 'v');
+    s += arrow([46, 22], [64, 42], 'm', 4) + arrow([46, 71], [64, 51], 'm', 4) + arrow([104, 46.5], [118, 46.5], 'm', 4);
+    return s + tx([84, 32], '2 users', 'ta sm') + tx([136, 33], '1', 'sm');
+  };
+  F['Linked duplicate (Alt+D)'] = () => {
+    const pulled = (p) => (p[0] > 0.5 && p[1] < -0.5 && p[2] > 0.5 ? [p[0] + 0.6, p[1] - 0.4, p[2] + 0.7] : p);
+    const P1 = cam({ s: 15, cx: 38, cy: 52 }), P2 = cam({ s: 15, cx: 112, cy: 52 });
+    let s = solid(P1, CUBE, { xf: pulled, cls: 'fb h' }) + solid(P2, CUBE, { xf: pulled, cls: 'fb h' });
+    const v = pulled([1, -1, 1]);
+    s += dot(P1(v), 2.6) + dot(P2(v), 2.6);
+    s += rect(62, 84, 36, 12, 'fl', 3) + rect(62, 84, 36, 12, 'a', 3) + tx([80, 92.5], 'Mesh', 'th sm');
+    s += pl([[40, 72], [66, 84]], 'a ds') + pl([[110, 72], [94, 84]], 'a ds');
+    return s;
+  };
+  F['Fake user / orphan data'] = () => {
+    const row = (y, name, n, cls) => rect(6, y, 148, 18, 'fl', 3) + rect(13, y + 5, 8, 8, cls === 'a' ? 'fA' : 'fm', 4) + tx([28, y + 12.5], name, 'th sm', 'start') + tx([118, y + 12.5], n, cls === 'a' ? 'ta sm' : 'sm', 'end');
+    let s = row(12, 'Mat_Wood', 'F 1', 'a') + row(40, 'Mat_Old', '0', 'm') + row(68, 'Mesh.004', '0', 'm');
+    // shield = fake user
+    s += pl([[132, 15], [142, 15], [142, 22], [137, 27], [132, 22]], 'a', true);
+    // bin on the orphans
+    [44, 72].forEach((y) => (s += rect(133, y + 1, 9, 11, 'x', 1) + pl([[131, y + 1], [144, y + 1]], 'x')));
+    return s;
+  };
+  F['3D cursor'] = () => {
+    let s = grid2(10, 10, 150, 90, 14, 'l w0');
+    const c = [70, 52];
+    for (let i = 0; i < 12; i++) s += arc(c, 11, (i * Math.PI) / 6, ((i + 1) * Math.PI) / 6, i % 2 ? 'h w2' : 'x w2');
+    s += pl([[c[0] - 18, c[1]], [c[0] - 6, c[1]]], 'h') + pl([[c[0] + 6, c[1]], [c[0] + 18, c[1]]], 'h') + pl([[c[0], c[1] - 18], [c[0], c[1] - 6]], 'h') + pl([[c[0], c[1] + 6], [c[0], c[1] + 18]], 'h');
+    const P = cam({ s: 9, cx: 122, cy: 40 });
+    s += solid(P, CUBE, { cls: 'fa a' }) + pl([[c[0] + 14, c[1] - 6], [108, 46]], 'm ds');
+    return s + tx([120, 76], 'Shift+A adds here', 'ta sm');
+  };
+  F['Transform orientation'] = () => {
+    const P = cam({ s: 17, cx: 84, cy: 54 }), R = (p) => rotZ([p[0], p[1] * Math.cos(0.5) - p[2] * Math.sin(0.5), p[1] * Math.sin(0.5) + p[2] * Math.cos(0.5)], 0.7);
+    let s = solid(P, CUBE, { xf: R, cls: 'fb m' });
+    const O = [0, 0, 0];
+    s += arrow(P(O), P(R([2.1, 0, 0])), 'x w2', 5) + arrow(P(O), P(R([0, 2.1, 0])), 'y w2', 5) + arrow(P(O), P(R([0, 0, 2.1])), 'z w2', 5);
+    const Q = cam({ s: 12, cx: 24, cy: 80 });
+    s += arrow(Q(O), Q([1.6, 0, 0]), 'x', 4) + arrow(Q(O), Q([0, 1.6, 0]), 'y', 4) + arrow(Q(O), Q([0, 0, 1.6]), 'z', 4);
+    return s + tx([24, 96], 'Global', 'sm') + tx([148, 16], 'Local', 'ta', 'end');
+  };
+  F['Collection'] = () => {
+    let s = '';
+    const item = (lvl, y, name, coll, eye = true) => {
+      const x = 10 + lvl * 14;
+      let o = coll ? rect(x, y - 6, 9, 8, 'fh', 1.5) : dot([x + 4.5, y - 2], 3, 'fm');
+      o += tx([x + 14, y + 0.5], name, coll ? 'th sm' : 'sm', 'start');
+      if (eye) o += ell([146, y - 2], 4.5, 2.6, eye === 'off' ? 'm' : 'h') + (eye === 'off' ? pl([[141, y + 1], [151, y - 5]], 'm') : dot([146, y - 2], 1.2, 'fh'));
+      return o;
+    };
+    s += item(0, 14, 'Scene Collection', true, false);
+    s += item(1, 30, 'Props', true) + item(2, 44, 'Chair', false) + item(2, 58, 'Table', false);
+    s += item(1, 74, 'Lights', true, 'off') + item(2, 88, 'Key', false, 'off');
+    s += pl([[14, 18], [14, 74]], 'l w0') + pl([[28, 34], [28, 58]], 'l w0') + pl([[28, 78], [28, 88]], 'l w0');
+    return s + rect(20, 22, 90, 42, 'a', 3);
+  };
+
+  // ---- editmode
+  F['Extrude / Inset'] = () => {
+    const P = cam({ s: 14, cx: 40, cy: 62 });
+    let s = solid(P, Mesh.box(0, 0, 0, 1, 1, 0.4), { cls: 'fb m' }) + solid(P, Mesh.box(0, 0, 1.05, 1, 1, 0.65), { cls: 'fa a' });
+    s += arrow(P([0, 0, 0.5]), P([0, 0, 2.1]), 'a', 4);
+    const Q = cam({ s: 14, cx: 118, cy: 62 });
+    s += solid(Q, Mesh.box(0, 0, 0, 1, 1, 0.4), { cls: 'fb h' });
+    const top = [[-1, -1], [1, -1], [1, 1], [-1, 1]], inn = top.map((p) => [p[0] * 0.55, p[1] * 0.55]);
+    s += Q.l3(inn.map((p) => [...p, 0.4]), 'a', true) + top.map((p, i) => Q.l3([[...p, 0.4], [...inn[i], 0.4]], 'a w0')).join('');
+    return s + tx([40, 96], 'E', 'ta') + tx([118, 96], 'I', 'ta');
+  };
+  F['Proportional editing / falloff'] = () => {
+    const xs = Array.from({ length: 15 }, (_, i) => 12 + i * 10), c = 82, R = 44;
+    const y = (x) => { const d = Math.abs(x - c) / R; return 74 - (d < 1 ? 36 * (1 - d * d) ** 2 : 0); };
+    let s = pl([[10, 74], [150, 74]], 'l ds') + ell([c, 74], R, 9, 'a ds');
+    s += pl(xs.map((x) => [x, y(x)]), 'h');
+    xs.forEach((x) => (s += dot([x, y(x)], x === c ? 3 : 1.8, x === c ? 'fA' : Math.abs(x - c) < R ? 'fh' : 'fm')));
+    s += arrow([c, 66], [c, 42], 'a', 4);
+    return s + tx([c + R + 2, 92], 'radius', 'ta sm', 'end') + tx([150, 16], 'O', 'ta', 'end');
+  };
+  F['Face orientation'] = () => {
+    const P = cam({ s: 22, cx: 78, cy: 54 });
+    const blue = 'rgba(70,110,230,0.75)', red = 'rgba(220,60,60,0.8)';
+    let s = solid(P, CUBE, { fill: (n, i) => (V3.dot(n, [1, 0, 0]) > 0.9 ? red : blue), stroke: '#0c0d10', sw: 0.8 });
+    s += arrow(P([0, -1, 0]), P([0, -2.1, 0]), 'h', 4) + arrow(P([1, 0, 0]), P([0.15, 0, 0]), 'h ds', 4);
+    return s + tx([150, 92], 'flipped', 'tx sm', 'end') + tx([12, 92], 'outside', 'sm', 'start');
+  };
+  F['Smooth by angle / split normals'] = () => {
+    // profile: a rounded quarter on the left joined to a flat top with a sharp corner on the right
+    const pts = [];
+    for (let i = 0; i <= 5; i++) { const a = Math.PI - (i / 5) * (Math.PI / 2); pts.push([60 + 40 * Math.cos(a), 84 - 40 * Math.sin(a)]); }
+    pts.push([130, 44], [130, 88]);
+    let s = pl(pts, 'h') + pts.map((p) => dot(p, 1.8, 'fh')).join('');
+    for (let i = 0; i <= 5; i++) { const a = Math.PI - (i / 5) * (Math.PI / 2); s += arrow(pts[i], polar(pts[i], 16, a), 'z', 3); }
+    const k = pts[6];
+    s += arrow(k, [k[0], k[1] - 17], 'a', 3.5) + arrow(k, [k[0] + 17, k[1]], 'a', 3.5);
+    return s + tx([96, 30], 'smooth', 'sm') + tx([124, 62], 'split', 'ta sm', 'end') + tx([150, 14], '> 30°', 'ta sm', 'end');
+  };
+  F['Manifold / non-manifold'] = () => {
+    const P = cam({ s: 15, cx: 38, cy: 52 }), Q = cam({ s: 15, cx: 116, cy: 54 });
+    let s = solid(P, CUBE, { cls: 'fb h' });
+    // open box with a fin: boundary edges and an edge used by three faces
+    s += solid(Q, { v: CUBE.v, f: CUBE.f.filter((f) => !f.every((k) => CUBE.v[k][2] > 0.5)) }, { cls: 'fb h', cull: false });
+    s += Q.l3([[-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]], 'x w2', true);
+    s += Q.l3([[1, -1, 1], [1, -1, -1], [2, -1.6, -1], [2, -1.6, 1]], 'v', true);
+    return s + tx([38, 96], 'manifold', 'sm') + tx([118, 96], 'holes · fins', 'tx sm');
+  };
+  F['Merge by distance (doubles)'] = () => {
+    let s = '';
+    const L = [[14, 20], [14, 50], [14, 80]], M = [[44, 20], [44, 50], [44, 80]], R = [[74, 20], [74, 50], [74, 80]];
+    s += pl(L, 'h') + pl(M, 'h') + [0, 1, 2].map((i) => pl([L[i], M[i]], 'h')).join('');
+    const M2 = M.map((p) => [p[0] + 4, p[1] + 2]);
+    s += pl(M2, 'm') + pl(R, 'h') + [0, 1, 2].map((i) => pl([M2[i], R[i]], 'h')).join('');
+    M.forEach((p, i) => (s += circ(p, 7, 'a ds') + dot(p, 2) + dot(M2[i], 2, 'fh')));
+    s += arrow([88, 50], [104, 50], 'm', 4);
+    const X = [[110, 20], [110, 50], [110, 80]], Y = [[130, 20], [130, 50], [130, 80]], Z = [[150, 20], [150, 50], [150, 80]];
+    s += pl(X, 'h') + pl(Y, 'h') + pl(Z, 'h') + [0, 1, 2].map((i) => pl([X[i], Y[i]], 'h') + pl([Y[i], Z[i]], 'h')).join('');
+    return s + Y.map((p) => dot(p, 2.4)).join('') + tx([44, 97], '6 verts', 'sm') + tx([130, 97], '3', 'ta sm');
+  };
+
+  // ---- surfaces
+  const lobe = (c, dir, len, width, n = 40) => {
+    // a polar lobe around direction dir (radians, screen), like a BRDF plot
+    const pts = [];
+    for (let i = 0; i <= n; i++) {
+      const a = -Math.PI / 2 + (Math.PI * i) / n, r = len * Math.max(0, Math.cos(a)) ** width;
+      pts.push(polar(c, r, dir + a));
+    }
+    return pts;
+  };
+  F['BSDF / BRDF'] = () => {
+    const c = [80, 56];
+    let s = rect(10, 56, 140, 40, 'fl') + pl([[10, 56], [150, 56]], 'h');
+    s += pl(lobe(c, Math.PI / 2, 22, 1), 'm', true) + pl(lobe(c, Math.PI / 4, 40, 14), 'fa a', true);
+    s += pl(lobe(c, -Math.PI / 2 - 0.35, 26, 10), 'v ds', true);
+    s += arrow(polar(c, 52, (3 * Math.PI) / 4), polar(c, 6, (3 * Math.PI) / 4), 'y w2', 5);
+    return s + tx(polar(c, 50, (3 * Math.PI) / 4 + 0.2), 'ωᵢ', 'ty') + tx(add2(polar(c, 44, Math.PI / 4), [6, 0]), 'ωₒ', 'ta', 'start') + tx([150, 92], 'BTDF', 'sm', 'end') + tx([14, 92], 'f(ωᵢ, ωₒ)', 'th sm', 'start');
+  };
+  F['Microfacet / GGX'] = () => {
+    const r = rng(7), pts = [];
+    let x = 8, y = 66;
+    while (x < 152) { pts.push([x, y]); x += 7 + r() * 6; y = 66 + (r() - 0.5) * 14; }
+    let s = pl([[8, 66], [152, 66]], 'm ds') + pl(pts, 'h');
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i], b = pts[i + 1], m = lerp2(a, b, 0.5), d = [b[0] - a[0], b[1] - a[1]], L = Math.hypot(...d);
+      if (i % 2 === 0) s += arrow(m, [m[0] + (d[1] / L) * 12, m[1] - (d[0] / L) * 12], 'z', 2.5);
+    }
+    s += arrow([80, 82], [80, 30], 'a w2', 5);
+    return s + tx([86, 28], 'n', 'ta', 'start') + tx([152, 94], 'roughness = spread of m', 'sm', 'end') + tx([12, 24], 'm', 'tz', 'start');
+  };
+  F['IOR / F₀'] = () => {
+    const X = (a) => 20 + (a / 90) * 128, Y = (f) => 86 - f * 72;
+    const F0 = 0.04, fr = (a) => F0 + (1 - F0) * (1 - Math.cos(a * D2R)) ** 5;
+    let s = axes(20, 12, 150, 86);
+    s += pl(Array.from({ length: 46 }, (_, i) => [X(i * 2), Y(fr(i * 2))]), 'a w2');
+    const fm = (a) => 0.9 + 0.1 * (1 - Math.cos(a * D2R)) ** 5;
+    s += pl(Array.from({ length: 46 }, (_, i) => [X(i * 2), Y(fm(i * 2))]), 'v');
+    s += dot([X(0), Y(F0)], 2.5) + dot([X(0), Y(0.9)], 2.5, 'fh');
+    return s + tx([26, Y(F0) - 5], 'F₀ = 0.04 (IOR 1.5)', 'ta sm', 'start') + tx([26, Y(0.9) + 11], 'metal', 'sm', 'start') + tx([150, 96], 'angle → 90°', 'sm', 'end');
+  };
+  F['Dielectric / metal'] = () => {
+    const P1 = cam({ s: 27, cx: 42, cy: 50 }), P2 = cam({ s: 27, cx: 118, cy: 50 });
+    const diel = lit(P1, [80, 130, 230], { spec: 1, sh: 60, amb: 0.2 });
+    const metal = (n) => {
+      const H = V3.norm(V3.sub(LIGHT, P2.fwd)), d = Math.max(0, V3.dot(n, LIGHT));
+      const k = Math.pow(Math.max(0, V3.dot(n, H)), 8);
+      return rgb(mix(mix(BG, [120, 80, 30], 0.3 + 0.2 * d), [255, 190, 90], Math.min(1, k * 1.3)));
+    };
+    return solid(P1, sph36, { fill: diel }) + solid(P2, sph36, { fill: metal }) + tx([42, 96], 'dielectric', 'sm') + tx([118, 96], 'metal', 'ta sm');
+  };
+  F['Energy conservation'] = () => {
+    let s = rect(14, 40, 132, 16, 'fl', 2);
+    const parts = [[0.04, 'fh', 'spec'], [0.7, 'fA', 'diffuse'], [0.26, 'fm', 'absorbed']];
+    let x = 14;
+    parts.forEach(([f, cls, name], i) => {
+      s += rect(x, 40, 132 * f, 16, cls, 0) + tx([x + (132 * f) / 2 + (i === 0 ? -4 : 0), i === 0 ? 34 : 68], name, i === 1 ? 'ta sm' : 'sm', i === 0 ? 'start' : 'middle');
+      x += 132 * f;
+    });
+    s += rect(14, 40, 132, 16, 'h', 2) + arrow([14, 18], [146, 18], 'y', 4);
+    return s + tx([80, 14], '100% in', 'ty sm') + tx([80, 90], 'out ≤ in', 'th');
+  };
+  F['Coat / sheen / anisotropy'] = () => {
+    let s = '';
+    const c1 = [28, 50], c2 = [80, 50], c3 = [132, 50];
+    s += circ(c1, 19, 'fl') + circ(c1, 19, 'h') + circ(c1, 23, 'z') + ell([c1[0] - 8, c1[1] - 11], 4, 2.2, 'fh');
+    s += circ(c2, 20, 'fl');
+    for (let i = 0; i < 28; i++) { const a = (i / 28) * 2 * Math.PI; s += pl([polar(c2, 20, a), polar(c2, 24, a + 0.1)], 'v w0'); }
+    s += circ(c2, 20, 'v');
+    s += circ(c3, 20, 'fl') + circ(c3, 20, 'h') + ell([c3[0] - 2, c3[1] - 4], 15, 2.6, 'fh');
+    return s + tx([28, 90], 'coat', 'sm') + tx([80, 90], 'sheen', 'sm') + tx([132, 90], 'anisotropic', 'sm');
+  };
+
+  // ---- textures
+  F['Texel'] = () => {
+    const pal = [[200, 120, 60], [230, 170, 90], [90, 120, 170], [60, 80, 120], [170, 190, 120]];
+    const r = rng(3);
+    let s = cells(10, 8, 9, 5, 15, 14, 1.2, () => rgb(mix(BG, pal[Math.floor(r() * 5)], 0.85)));
+    s += rect(10 + 5 * 15 - 1, 8 + 2 * 14 - 1, 16, 16, 'a w2');
+    return s + tx([152, 96], '1 texel = 1 stored colour', 'ta sm', 'end');
+  };
+  F['Closest / Linear / Cubic'] = () => {
+    const v = [0.2, 0.8, 0.5, 0.9, 0.3, 0.6], X = (i) => 18 + i * 25, Y = (t) => 84 - t * 64;
+    let s = '';
+    const step = [];
+    v.forEach((t, i) => step.push([X(i) - 12.5, Y(t)], [X(i) + 12.5, Y(t)]));
+    s += pl(step, 'm');
+    s += pl(v.map((t, i) => [X(i), Y(t)]), 'h');
+    const cr = [];
+    for (let i = 0; i < v.length - 1; i++) for (let k = 0; k < 10; k++) {
+      const t = k / 10, p0 = v[Math.max(0, i - 1)], p1 = v[i], p2 = v[i + 1], p3 = v[Math.min(v.length - 1, i + 2)];
+      const y = 0.5 * (2 * p1 + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t ** 3);
+      cr.push([X(i) + t * 25, Y(y)]);
+    }
+    cr.push([X(v.length - 1), Y(v[v.length - 1])]);
+    s += pl(cr, 'a w2') + v.map((t, i) => dot([X(i), Y(t)], 2.4, 'fh')).join('');
+    return s + tx([6, 96], 'closest', 'sm', 'start') + tx([72, 96], 'linear', 'th sm') + tx([154, 96], 'cubic', 'ta sm', 'end');
+  };
+  F['Extension (Repeat / Extend / Clip / Mirror)'] = () => {
+    let s = '';
+    const rows = [['Repeat', (u) => u - Math.floor(u)], ['Extend', (u) => clamp(u, 0, 1)], ['Clip', (u) => (u < 0 || u > 1 ? null : u)], ['Mirror', (u) => { const f = u - 2 * Math.floor(u / 2); return f > 1 ? 2 - f : f; }]];
+    const X = (u) => 86 + u * 26;
+    rows.forEach(([name, fn], i) => {
+      const y0 = 8 + i * 22, Y = (t) => y0 + 16 - t * 14, pts = [];
+      let seg = '';
+      for (let k = 0; k <= 60; k++) {
+        const u = -1.4 + (k / 60) * 3.4, t = fn(u);
+        if (t == null) { if (pts.length) seg += pl(pts.splice(0), 'a'); continue; }
+        if (pts.length && Math.abs(t - fn(-1.4 + ((k - 1) / 60) * 3.4)) > 0.5) seg += pl(pts.splice(0), 'a');
+        pts.push([X(u), Y(t)]);
+      }
+      if (pts.length) seg += pl(pts, 'a');
+      s += rect(X(0), y0, 26, 18, 'fl') + seg + tx([4, y0 + 12], name, 'sm', 'start');
+    });
+    return s + pl([[X(0), 4], [X(0), 96]], 'm ds') + pl([[X(1), 4], [X(1), 96]], 'm ds');
+  };
+  F['Mipmap / LOD'] = () => {
+    let s = '', x = 6;
+    [64, 32, 16, 8, 4, 2].forEach((w, l) => {
+      const n = Math.max(1, 8 >> l), cw = w / n;
+      s += cells(x, 90 - w, n, n, cw, cw, 0, (u, v, i, j) => ((i + j) % 2 ? '#3a3f48' : l === 0 ? '#d9dde2' : rgb(mix([217, 221, 226], [100, 106, 116], l / 4))));
+      if (n === 1) s += rect(x, 90 - w, w, w, '', 0, { fill: '#8a9099' });
+      s += rect(x, 90 - w, w, w, l === 2 ? 'a' : 'm');
+      x += w + 4;
+    });
+    return s + tx([80, 14], 'each level ½ size', 'sm', 'start') + tx([128, 62], 'LOD 2', 'ta sm');
+  };
+  F['Moiré / texture aliasing'] = () => {
+    let s = '';
+    for (let r = 3; r < 120; r += 3.2) s += circ([58, 50], r, 'h w0') + circ([102, 50], r, 'a w0');
+    return s;
+  };
+  F['Anisotropic filtering'] = () => {
+    const P = (u, v) => { const z = 1 + v * 2.5; return [80 + (u * 70) / z, 96 - 80 * (1 - 1 / z) * 1.2]; };
+    let s = '';
+    for (let i = -6; i <= 6; i++) s += pl(Array.from({ length: 11 }, (_, k) => P(i * 0.25, k * 0.4)), 'l w0');
+    for (let k = 0; k <= 10; k++) s += pl([P(-1.5, k * 0.4), P(1.5, k * 0.4)], 'l w0');
+    const c = P(0.2, 1.4);
+    s += ell(c, 4.5, 15, 'a') + [-2, -1, 0, 1, 2].map((k) => dot([c[0], c[1] + k * 6], 1.6)).join('');
+    s += circ(c, 15, 'm ds');
+    return s + tx([110, 22], 'footprint', 'ta sm', 'start') + tx([110, 32], 'N samples', 'sm', 'start');
+  };
+  F['Texel density'] = () => {
+    const sq = (x, n, cls) => cells(x, 18, n, n, 56 / n, 56 / n, 0, (u, v, i, j) => ((i + j) % 2 ? '#3a3f48' : '#c9ced6')) + rect(x, 18, 56, 56, cls);
+    return sq(12, 8, 'a') + sq(92, 3, 'm') + tx([40, 90], '1024 px/m', 'ta sm') + tx([120, 90], '256 px/m', 'sm');
+  };
+
+  // ---- sculpt
+  const clay = (x) => 70 - 10 * Math.exp(-(((x - 60) / 22) ** 2)) - 6 * Math.sin(x / 13);
+  F['Sculpt brush (Draw / Clay Strips / Smooth / Grab)'] = () => {
+    const c = 86, R = 26, f = (x) => { const d = Math.abs(x - c) / R; return d < 1 ? 14 * (1 - d * d) ** 2 : 0; };
+    const xs = Array.from({ length: 71 }, (_, i) => 10 + i * 2);
+    let s = rect(10, 70, 140, 26, 'fl') + pl(xs.map((x) => [x, clay(x)]), 'm ds') + pl(xs.map((x) => [x, clay(x) - f(x)]), 'h w2');
+    s += ell([c, clay(c) - f(c)], R, 6, 'a') + arrow([c, clay(c)], [c, clay(c) - f(c) - 10], 'a', 4);
+    // falloff curve inset
+    s += axes(14, 12, 54, 40) + pl(Array.from({ length: 21 }, (_, i) => { const t = i / 20; return [14 + t * 40, 40 - 26 * (1 - t * t) ** 2]; }), 'a');
+    return s + tx([34, 50], 'falloff', 'sm') + tx([150, 16], 'radius · strength', 'ta sm', 'end');
+  };
+  F['Multiresolution (Multires)'] = () => {
+    const base = [[10, 74], [50, 46], [100, 52], [150, 30]];
+    const sub = (pts) => { const o = [pts[0]]; for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1]; o.push(lerp2(a, b, 0.25), lerp2(a, b, 0.75)); } o.push(pts[pts.length - 1]); return o; };
+    const l1 = sub(base), l2 = sub(l1), l3 = sub(l2);
+    const det = l3.map((p, i) => [p[0], p[1] + Math.sin(i * 1.7) * 2.2 + 20]);
+    let s = pl(base.map((p) => [p[0], p[1] - 6]), 'm') + base.map((p) => dot([p[0], p[1] - 6], 2, 'fm')).join('');
+    s += pl(det, 'a') + det.map((p) => dot(p, 1, 'fA')).join('');
+    s += arrow([138, 48], [138, 60], 'm', 3);
+    return s + tx([12, 30], 'level 0: base cage', 'sm', 'start') + tx([150, 96], 'level 3: sculpted detail', 'ta sm', 'end');
+  };
+  F['Voxel remesh'] = () => {
+    const inside = (x, y) => ((x - 64) / 44) ** 2 + ((y - 52) / 30) ** 2 < 1 || ((x - 116) / 20) ** 2 + ((y - 40) / 18) ** 2 < 1;
+    let s = '';
+    const g = 8;
+    for (let y = 8; y < 96; y += g) for (let x = 8; x < 152; x += g) if (inside(x + g / 2, y + g / 2)) s += rect(x, y, g, g, 'fa');
+    s += grid2(8, 8, 152, 96, g, 'l w0');
+    const blob = [];
+    for (let i = 0; i <= 60; i++) { const a = (i / 60) * 2 * Math.PI; blob.push([64 + 44 * Math.cos(a), 52 + 30 * Math.sin(a)]); }
+    s += pl(blob, 'h') + ell([116, 40], 20, 18, 'h');
+    return s + tx([150, 92], 'voxel size', 'ta sm', 'end');
+  };
+  F['Dynamic topology (Dyntopo)'] = () => {
+    let s = '';
+    const c = [96, 50], R = 30;
+    const tri = (a, b, d, depth) => {
+      const m = lerp2(lerp2(a, b, 0.5), d, 1 / 3), near = Math.hypot(m[0] - c[0], m[1] - c[1]) < R;
+      if (depth > 0 && near) {
+        const ab = lerp2(a, b, 0.5), bd = lerp2(b, d, 0.5), da = lerp2(d, a, 0.5);
+        return tri(a, ab, da, depth - 1) + tri(ab, b, bd, depth - 1) + tri(da, bd, d, depth - 1) + tri(ab, bd, da, depth - 1);
+      }
+      return pl([a, b, d], near ? 'a w0' : 'h w0', true);
+    };
+    for (let j = 0; j < 3; j++) for (let i = 0; i < 6; i++) {
+      const x = 8 + i * 25, y = 10 + j * 28;
+      s += tri([x, y], [x + 25, y], [x, y + 28], 2) + tri([x + 25, y], [x + 25, y + 28], [x, y + 28], 2);
+    }
+    return s + circ(c, R, 'a ds');
+  };
+  F['Cage / extrusion (baking)'] = () => {
+    const xs = Array.from({ length: 71 }, (_, i) => 10 + i * 2);
+    const hi = (x) => 60 - 22 * Math.exp(-(((x - 80) / 40) ** 2)) - 4 * Math.sin(x / 4) * Math.exp(-(((x - 70) / 25) ** 2)) + (Math.abs(x - 110) < 6 ? 5 : 0);
+    const low = [[10, 60], [50, 46], [80, 38], [110, 46], [150, 60]];
+    const cageOff = 12;
+    let s = pl(xs.map((x) => [x, hi(x)]), 'h') + pl(low, 'z w2');
+    s += pl(low.map((p) => [p[0], p[1] - cageOff]), 'a ds');
+    [30, 62, 96, 128].forEach((x) => {
+      const i = low.findIndex((p) => p[0] > x), a = low[i - 1], b = low[i], t = (x - a[0]) / (b[0] - a[0]), y = a[1] + (b[1] - a[1]) * t;
+      s += arrow([x, y - cageOff], [x, hi(x)], 'a w0', 3);
+    });
+    return s + tx([12, 22], 'cage', 'ta sm', 'start') + tx([150, 92], 'high-poly', 'sm', 'end') + tx([12, 92], 'low-poly', 'tz sm', 'start');
+  };
+  F['Tangent space (TBN)'] = () => {
+    const P = cam({ s: 20, cx: 74, cy: 60, pitch: 0.55 });
+    const surf = (u, v) => [u, v, 0.35 * Math.sin(u * 1.4) * Math.cos(v * 1.1)];
+    let s = '';
+    for (let i = -2; i <= 2; i++) {
+      s += P.l3(Array.from({ length: 21 }, (_, k) => surf(-2 + k * 0.2, i)), 'l w0');
+      s += P.l3(Array.from({ length: 21 }, (_, k) => surf(i, -2 + k * 0.2)), 'l w0');
+    }
+    const u = 0.4, v = -0.2, p = surf(u, v), e = 0.01;
+    const T = V3.norm(V3.sub(surf(u + e, v), p)), B = V3.norm(V3.sub(surf(u, v + e), p)), N = V3.norm(V3.cross(T, B));
+    s += arrow(P(p), P(A3(p, S3(T, 1.6))), 'x w2', 4) + arrow(P(p), P(A3(p, S3(B, 1.6))), 'y w2', 4) + arrow(P(p), P(A3(p, S3(N, 1.6))), 'z w2', 4);
+    return s + dot(P(p), 2.4, 'fh') + tx(add2(P(A3(p, S3(T, 1.9))), [3, 3]), 'T', 'tx', 'start') + tx(add2(P(A3(p, S3(B, 1.9))), [3, -2]), 'B', 'ty', 'start') + tx(add2(P(A3(p, S3(N, 1.9))), [0, -3]), 'N', 'tz');
+  };
+  F['OpenGL / DirectX normal map'] = () => {
+    const bump = (u, v, flip) => {
+      const x = (u - 0.5) * 2.4, y = (v - 0.5) * 2.4, g = Math.exp(-(x * x + y * y));
+      const n = V3.norm([2 * x * g * 1.2, (flip ? -1 : 1) * -2 * y * g * 1.2, 1]);
+      return rgb(n.map((c) => (c * 0.5 + 0.5) * 255));
+    };
+    let s = cells(14, 12, 20, 20, 2.7, 2.7, 0, (u, v) => bump(u, v, false)) + cells(92, 12, 20, 20, 2.7, 2.7, 0, (u, v) => bump(u, v, true));
+    s += arrow([10, 66], [10, 14], 'y', 3.5) + arrow([150, 14], [150, 66], 'y', 3.5);
+    return s + tx([41, 80], 'OpenGL (Y+)', 'th sm') + tx([119, 80], 'DirectX (Y−)', 'sm') + tx([80, 94], 'flip G to convert', 'ta sm');
+  };
+
+  // ---- timing
+  F['Handle type (Auto Clamped / Auto / Vector / Aligned / Free)'] = () => {
+    let s = '';
+    const key = (c, h1, h2, cls) => pl([h1, c], 'm') + pl([c, h2], 'm') + dot(h1, 1.8, 'fh') + dot(h2, 1.8, 'fh') + diamond(c, 3.5, cls);
+    // Auto Clamped: flat at the peak
+    const bez = (p0, p1, p2, p3) => Array.from({ length: 21 }, (_, i) => { const t = i / 20, u = 1 - t; return [u ** 3 * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t ** 3 * p3[0], u ** 3 * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t ** 3 * p3[1]]; });
+    s += pl(bez([6, 80], [16, 80], [18, 30], [30, 30]).concat(bez([30, 30], [42, 30], [44, 80], [54, 80])), 'a') + key([30, 30], [20, 30], [40, 30], 'fA');
+    s += pl([[58, 80], [82, 30], [104, 80]], 'a') + key([82, 30], [74, 46.7], [89.3, 45], 'fA');
+    s += pl(bez([108, 80], [118, 70], [118, 30], [132, 30]).concat(bez([132, 30], [146, 30], [140, 56], [154, 80])), 'a') + key([132, 30], [120, 36], [146, 20], 'fA');
+    return s + tx([30, 94], 'Auto Clamped', 'sm') + tx([82, 94], 'Vector', 'sm') + tx([132, 94], 'Free', 'sm');
+  };
+  F['Overshoot'] = () => {
+    const X = (t) => 12 + t * 136, Y = (v) => 88 - v * 58;
+    const f = (t) => (t < 0.5 ? 0.5 - 0.5 * Math.cos(t * 2 * Math.PI) : 1 + (t < 0.85 ? 0.25 * Math.sin(((t - 0.5) / 0.35) * Math.PI) : 0));
+    const pts = Array.from({ length: 61 }, (_, i) => [X(i / 60), Y(f(i / 60))]);
+    let s = pl([[X(0), Y(1)], [X(1), Y(1)]], 'm ds');
+    const over = pts.filter((p) => p[1] < Y(1) - 0.1);
+    if (over.length) s += pl([[over[0][0], Y(1)], ...over, [over[over.length - 1][0], Y(1)]], 'fa', true);
+    s += pl(pts, 'h w2') + diamond([X(0), Y(0)], 3.5, 'fh') + diamond([X(0.5), Y(1)], 3.5, 'fh') + diamond([X(0.85), Y(1)], 3.5, 'fh');
+    return s + tx([X(0.67), Y(1.25) - 5], 'overshoot', 'ta sm') + tx([X(0.67), Y(1) + 13], 'equal keys', 'sm');
+  };
+  F['Timing / spacing'] = () => {
+    let s = '';
+    const row = (y, xs, cls, label) => {
+      let o = pl([[10, y], [150, y]], 'l w0');
+      xs.forEach((x, i) => (o += circ([x, y], 4, i === 0 || i === xs.length - 1 ? 'h' : cls) + pl([[x, y + 7], [x, y + 10]], 'm w0')));
+      return o + tx([10, y - 9], label, 'sm', 'start');
+    };
+    const even = Array.from({ length: 9 }, (_, i) => 14 + i * 16.5);
+    const ease = Array.from({ length: 9 }, (_, i) => { const t = i / 8; return 14 + (0.5 - 0.5 * Math.cos(t * Math.PI)) * 132; });
+    s += row(30, even, 'm', 'even spacing') + row(74, ease, 'a', 'eased spacing (same timing)');
+    return s;
+  };
+  F['Slow in / slow out'] = () => {
+    const X = (t) => 16 + t * 128, Y = (v) => 86 - v * 70;
+    const f = (t) => 0.5 - 0.5 * Math.cos(t * Math.PI);
+    let s = axes(16, 12, 148, 86) + pl(Array.from({ length: 41 }, (_, i) => [X(i / 40), Y(f(i / 40))]), 'h');
+    for (let i = 0; i <= 10; i++) { const t = i / 10; s += dot([X(t), Y(f(t))], 2.3) + pl([[16, Y(f(t))], [20, Y(f(t))]], 'a w0'); }
+    return s + tx([24, 22], 'position', 'sm', 'start') + tx([148, 96], 'time →', 'sm', 'end') + tx([24, 97], 'slow out', 'ta sm', 'start') + tx([100, 18], 'slow in', 'ta sm', 'end');
+  };
+  F['F-curve modifier (Cycles / Noise / Stepped)'] = () => {
+    const X = (t) => 10 + t * 140, Y = (v) => 48 - v * 30;
+    const base = (t) => Math.sin(((t % 0.33) / 0.33) * Math.PI);
+    let s = pl([[X(0.33), 10], [X(0.33), 92]], 'l ds');
+    s += pl(Array.from({ length: 34 }, (_, i) => [X(i / 100), Y(base(i / 100))]), 'h w2');
+    s += pl(Array.from({ length: 68 }, (_, i) => { const t = 0.33 + i / 100; return [X(t), Y(base(t))]; }), 'a ds');
+    const st = [];
+    for (let i = 0; i < 20; i++) { const t0 = i * 0.05, v = Math.sin(t0 * 7) * 0.4; st.push([X(t0), Y(v) + 30], [X(t0 + 0.05), Y(v) + 30]); }
+    s += pl(st, 'v');
+    return s + tx([X(0.16), 12], 'keys', 'sm') + tx([X(0.66), 12], 'Cycles', 'ta sm') + tx([150, 96], 'Stepped', 'sm', 'end');
+  };
+  F['Action'] = () => {
+    let s = rect(6, 8, 148, 84, 'fl', 4) + rect(6, 8, 148, 16, 'fm', 4) + tx([12, 19], 'Action: Walk', 'th sm', 'start');
+    const rows = [['Loc X', 'x'], ['Loc Y', 'y'], ['Rot Z', 'z'], ['Scale', 'A']];
+    rows.forEach(([n, c], i) => {
+      const y = 36 + i * 15;
+      s += tx([12, y + 3], n, 'sm', 'start') + pl([[48, y], [150, y]], 'l w0');
+      [0, 1, 2, 3, 4].forEach((k) => { if ((k + i) % 2 === 0 || k === 0 || k === 4) s += diamond([56 + k * 22, y], 3.2, 'f' + c); });
+    });
+    return s;
+  };
+  F['NLA strip / blending'] = () => {
+    let s = '';
+    s += rect(8, 60, 144, 24, 'fl', 2) + rect(10, 64, 136, 16, 'fm', 2) + tx([16, 75], 'Walk', 'th sm', 'start');
+    s += rect(8, 22, 144, 30, 'fl', 2) + rect(56, 26, 80, 22, 'fa', 2) + rect(56, 26, 80, 22, 'a', 2) + tx([96, 40], 'Wave', 'ta sm');
+    s += pl([[56, 46], [72, 30], [120, 30], [136, 46]], 'h');
+    return s + tx([8, 15], 'replace / combine', 'sm', 'start') + tx([150, 96], 'influence ramps', 'sm', 'end');
+  };
+
+  // ---- realtime
+  const sunIcon = (c, r = 6) => circ(c, r, 'y') + Array.from({ length: 8 }, (_, i) => pl([polar(c, r + 2.5, (i * Math.PI) / 4), polar(c, r + 6, (i * Math.PI) / 4)], 'y')).join('');
+  F['Shadow map'] = () => {
+    let s = rect(8, 78, 144, 18, 'fl') + pl([[8, 78], [152, 78]], 'h');
+    s += sunIcon([22, 16]);
+    // the depth texture, seen as a strip of cells facing the scene
+    s += cells(36, 8, 8, 1, 6, 6, 0.8, (u) => (u > 0.35 && u < 0.62 ? '#ffa64d' : '#5a606b'));
+    s += rect(78, 52, 20, 26, 'fb') + rect(78, 52, 20, 26, 'h');
+    s += pl([[98, 78], [140, 78]], 'a', false, { 'stroke-width': 4 });
+    const dir = [1, 0.95];
+    [[60, 22], [74, 22], [86, 22]].forEach((p) => (s += pl([p, [p[0] + dir[0] * 46, p[1] + dir[1] * 46]], 'y w0 ds')));
+    return s + tx([150, 14], 'depth map', 'sm', 'end') + tx([150, 72], 'shadow', 'ta sm', 'end');
+  };
+  F['Shadow acne / bias'] = () => {
+    const surf = (x) => 70 - (x - 10) * 0.3;
+    let s = pl([[10, surf(10)], [150, surf(150)]], 'h w2');
+    const st = [];
+    for (let x = 10; x < 150; x += 14) st.push([x, surf(x + 7)], [x + 14, surf(x + 7)]);
+    s += pl(st, 'z');
+    for (let x = 10; x < 150; x += 14) s += pl([[x + 7, surf(x + 7)], [x + 14, surf(x + 14)]], 'x w2');
+    s += pl(st.map((p) => [p[0], p[1] + 12]), 'a ds');
+    return s + tx([12, 24], 'stored depth (stairs)', 'tz sm', 'start') + tx([150, 34], 'with bias ↓', 'ta sm', 'end') + tx([12, 92], 'acne: surface shadows itself', 'tx sm', 'start');
+  };
+  F['Peter Panning'] = () => {
+    let s = rect(8, 80, 144, 16, 'fl') + pl([[8, 80], [152, 80]], 'h') + sunIcon([20, 16]);
+    s += rect(56, 46, 22, 34, 'fb') + rect(56, 46, 22, 34, 'h');
+    s += rect(92, 80, 44, 6, 'fm');
+    s += pl([[78, 83], [92, 83]], 'x w2') + tx([85, 94], 'gap', 'tx sm');
+    return s + tx([150, 40], 'too much bias:', 'sm', 'end') + tx([150, 52], 'shadow detaches', 'ta sm', 'end');
+  };
+  F['Ambient occlusion (AO / SSAO)'] = () => {
+    let s = '';
+    // corner: floor + wall, darkening towards the corner
+    for (let i = 0; i < 14; i++) s += rect(30 + i * 9, 76, 9, 18, '', 0, { fill: rgb(mix(BG, GRY, 0.18 + 0.5 * Math.min(1, i / 9))) });
+    for (let i = 0; i < 8; i++) s += rect(8, 76 - (i + 1) * 9, 22, 9, '', 0, { fill: rgb(mix(BG, GRY, 0.14 + 0.45 * Math.min(1, i / 6))) });
+    s += pl([[30, 6], [30, 76], [152, 76]], 'h');
+    const p = [52, 76];
+    s += arc(p, 22, 0, Math.PI, 'm ds');
+    [0.3, 0.8, 1.3, 1.9, 2.5, 2.85].forEach((a) => {
+      const blocked = a > 2.2;
+      const end = blocked ? [30, p[1] - Math.tan(Math.PI - a) * 22] : polar(p, 22, a);
+      s += pl([p, end], blocked ? 'x' : 'a') + dot(end, 1.6, blocked ? 'fx' : 'fA');
+    });
+    return s + tx([150, 20], '4 of 6 rays free', 'sm', 'end') + tx([150, 32], '→ 67% lit', 'ta sm', 'end');
+  };
+  F['Screen-space reflections (SSR)'] = () => {
+    let s = rect(14, 8, 100, 84, 'l', 2) + pl([[14, 62], [114, 62]], 'h');
+    s += rect(70, 30, 14, 32, 'fl') + rect(70, 30, 14, 32, 'h');
+    s += rect(126, 22, 22, 40, 'fl') + rect(126, 22, 22, 40, 'm ds');
+    const p = [40, 62];
+    s += arrow([22, 30], p, 'y', 3.5);
+    for (let i = 1; i <= 6; i++) s += dot([p[0] + i * 6.5, p[1] - i * 4.5], 1.5);
+    s += pl([p, [80, 34]], 'a w0') + pl([[44, 62], [124, 6]], 'x ds');
+    return s + tx([64, 100 - 2], 'screen', 'sm') + tx([137, 74], 'off', 'tx sm') + tx([137, 84], 'screen', 'tx sm');
+  };
+  F['Reflection probe / cube map'] = () => {
+    const c = 15, x0 = 8, y0 = 28, cellsAt = [[1, 0], [0, 1], [1, 1], [2, 1], [3, 1], [1, 2]];
+    const fill = ['#6fa8ff', '#5a606b', '#8a9099', '#5a606b', '#6b7280', '#3a3f48'];
+    let s = '';
+    cellsAt.forEach(([i, j], k) => (s += rect(x0 + i * c, y0 + j * c - 14, c, c, '', 0, { fill: fill[k] }) + rect(x0 + i * c, y0 + j * c - 14, c, c, 'h w0')));
+    const P = cam({ s: 22, cx: 118, cy: 52 });
+    s += solid(P, sph20, { fill: (n) => rgb(n[2] > 0.3 ? mix([111, 168, 255], WHT, n[2] - 0.3) : n[2] > -0.1 ? [130, 135, 145] : [60, 64, 72]) });
+    s += arrow([72, 44], [90, 48], 'm', 4);
+    return s + tx([38, 84], '6 views', 'sm') + tx([118, 94], 'probe', 'ta sm');
+  };
+  F['Irradiance volume'] = () => {
+    const P = cam({ s: 15, cx: 82, cy: 58 });
+    let s = P.l3([[-2, -2, 0], [2, -2, 0], [2, 2, 0], [-2, 2, 0]], 'l', true) + P.l3([[-2, 2, 0], [-2, 2, 2.4], [2, 2, 2.4], [2, 2, 0]], 'l');
+    s += P.l3([[-2, 2, 0], [-2, -2, 0], [-2, -2, 2.4], [-2, 2, 2.4]], 'x', true);
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) for (let k = 0; k < 2; k++) {
+      const p = [-1.3 + i * 1.3, -1.3 + j * 1.3, 0.6 + k * 1.2];
+      const red = Math.max(0, 1 - (p[0] + 2) / 2.6);
+      s += circ(P(p), 3, '') .replace('class=""', `fill="${rgb(mix([200, 205, 212], [235, 80, 70], red * 0.8))}"`);
+    }
+    return s + tx([150, 94], 'baked probes', 'sm', 'end') + tx([12, 94], 'red wall bleeds', 'tx sm', 'start');
+  };
+
+  // ---- export
+  F['Up axis / handedness'] = () => {
+    const tri = (c, X, Y, Z, lx, ly, lz) => arrow(c, add2(c, X), 'x w2', 4) + arrow(c, add2(c, Y), 'y w2', 4) + arrow(c, add2(c, Z), 'z w2', 4) + tx(add2(c, [X[0] * 1.25, X[1] * 1.25 + 3]), lx, 'tx sm') + tx(add2(c, [Y[0] * 1.25 + 2, Y[1] * 1.25 + 3]), ly, 'ty sm') + tx(add2(c, [Z[0] * 1.25, Z[1] * 1.25]), lz, 'tz sm');
+    let s = tri([34, 64], [26, 8], [16, -12], [0, -36], 'X', 'Y', 'Z ↑');
+    s += tri([116, 64], [26, 8], [0, -36], [-18, 12], 'X', 'Y ↑', 'Z');
+    return s + tx([34, 94], 'Blender Z-up', 'sm') + tx([118, 94], 'glTF Y-up', 'ta sm');
+  };
+  F['glTF / FBX / USD'] = () => {
+    const file = (x, ext, cls) => pl([[x, 16], [x + 26, 16], [x + 36, 26], [x + 36, 72], [x, 72]], 'fl', true) + pl([[x, 16], [x + 26, 16], [x + 36, 26], [x + 36, 72], [x, 72]], cls, true) + pl([[x + 26, 16], [x + 26, 26], [x + 36, 26]], cls) + tx([x + 18, 54], ext, cls === 'a' ? 'ta' : 'th');
+    return file(10, '.glb', 'a') + file(62, '.fbx', 'h') + file(114, '.usd', 'h') + tx([28, 90], 'web', 'sm') + tx([80, 90], 'engines', 'sm') + tx([132, 90], 'pipelines', 'sm');
+  };
+  F['LOD (level of detail)'] = () => {
+    const P1 = cam({ s: 20, cx: 28, cy: 46 }), P2 = cam({ s: 15, cx: 82, cy: 50 }), P3 = cam({ s: 10, cx: 130, cy: 54 });
+    let s = wire(P1, sph20, 'h w0') + wire(P2, SPH(10, 6), 'h w0') + wire(P3, SPH(6, 3), 'a');
+    return s + tx([28, 86], '760 tris', 'sm') + tx([82, 86], '100', 'sm') + tx([130, 86], '30', 'ta sm') + arrow([10, 96], [150, 96], 'm', 3);
+  };
+  F['Draw call'] = () => {
+    let s = rect(8, 26, 36, 46, 'fl', 3) + rect(8, 26, 36, 46, 'h', 3) + tx([26, 53], 'CPU', 'th');
+    s += rect(116, 26, 36, 46, 'fl', 3) + rect(116, 26, 36, 46, 'a', 3) + tx([134, 53], 'GPU', 'ta');
+    for (let i = 0; i < 5; i++) s += arrow([48, 32 + i * 9], [112, 32 + i * 9], 'm', 3.5);
+    return s + tx([80, 18], 'one call per mesh × material', 'sm') + tx([80, 90], 'many small calls = slow', 'tx sm');
+  };
+  F['Texture atlas'] = () => {
+    const R = [[10, 10, 46, 46, '#c07a45'], [58, 10, 30, 22, '#6fa8ff'], [58, 34, 30, 22, '#7fbf6a'], [90, 10, 60, 30, '#b9a2ff'], [10, 58, 34, 32, '#e3c56a'], [46, 58, 42, 32, '#8a9099'], [90, 42, 28, 48, '#d96b5f'], [120, 42, 30, 22, '#5fc0b8'], [120, 66, 30, 24, '#c9ced6']];
+    let s = '';
+    R.forEach(([x, y, w, h, c]) => (s += rect(x, y, w, h, '', 1.5, { fill: rgb(mix(BG, c.match(/\w\w/g).map((v) => parseInt(v, 16)), 0.8)) })));
+    return s + rect(8, 8, 144, 84, 'a', 2);
+  };
+  F['GPU instancing'] = () => {
+    const tree = (x, y, k, cls) => pl([[x, y], [x - 6 * k, y + 14 * k], [x + 6 * k, y + 14 * k]], cls, true) + pl([[x, y + 14 * k], [x, y + 18 * k]], cls);
+    let s = tree(20, 30, 1.6, 'a') + tx([20, 74], '1 mesh', 'ta sm');
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 6; i++) s += tree(60 + i * 16 + (j % 2) * 6, 12 + j * 20, 0.75, 'h w0');
+    return s + arrow([34, 50], [52, 50], 'm', 4) + tx([150, 98], '1 draw call', 'sm', 'end');
+  };
+
+  // ---- lighting / render (World and light paths)
+  F['Equirectangular map'] = () => {
+    let s = circ([28, 50], 22, 'h') + ell([28, 50], 22, 6, 'm') + ell([28, 50], 8, 22, 'm') + ell([28, 39], 18.5, 4, 'm w0') + ell([28, 61], 18.5, 4, 'm w0');
+    s += arrow([54, 50], [66, 50], 'm', 4);
+    s += rect(70, 22, 84, 42, 'fl') + grid2(70, 22, 154, 64, 10.5, 'l w0') + rect(70, 22, 84, 42, 'h') + pl([[70, 43], [154, 43]], 'a w0');
+    [[86, 43, 5, 5], [86, 30, 7.5, 5], [86, 24.5, 15, 3]].forEach(([x, y, rx, ry]) => (s += ell([x, y], rx, ry, 'y')));
+    return s + tx([112, 76], '360° × 180°', 'sm') + tx([112, 88], 'u: compass  v: height', 'ta sm');
+  };
+  F['Light path / bounce types'] = () => {
+    let s = rect(8, 78, 144, 18, 'fl') + pl([[8, 78], [152, 78]], 'h') + camIcon(16, 22) + sunIcon([140, 16], 5);
+    s += circ([112, 58], 14, 'h');
+    const p1 = [60, 78], p2 = [100, 52], p3 = [136, 24];
+    s += arrow([26, 26], p1, 'a', 4) + arrow(p1, p2, 'a', 4) + arrow(p2, p3, 'a', 4);
+    return s + tx([60, 92], 'diffuse', 'sm') + tx([96, 40], 'glossy', 'sm', 'end') + tx([150, 40], 'lamp', 'ty sm', 'end');
+  };
+  F['Caustics'] = () => {
+    let s = rect(8, 82, 144, 14, 'fl') + pl([[8, 82], [152, 82]], 'h');
+    const c = [80, 40], r = 16;
+    s += circ(c, r, 'fb') + circ(c, r, 'z');
+    for (let i = -3; i <= 3; i++) {
+      const x = c[0] + i * 4.5, y0 = c[1] - Math.sqrt(r * r - (i * 4.5) ** 2), y1 = c[1] + Math.sqrt(r * r - (i * 4.5) ** 2);
+      s += pl([[x, 4], [x, y0]], 'y w0') + pl([[x, y1], [c[0] + i * 0.6, 82]], 'y w0');
+    }
+    s += ell([80, 82], 5, 2, 'fA');
+    return s + tx([150, 74], 'focused light', 'ta sm', 'end');
+  };
+  F['Firefly'] = () => {
+    const r = rng(11);
+    let s = cells(10, 8, 14, 9, 10, 9.4, 0.8, (u, v, i, j) => ((i === 4 && j === 3) || (i === 10 && j === 6) ? '#fff6ea' : rgb(mix(BG, [140, 130, 115], 0.35 + r() * 0.25))));
+    return s + circ([10 + 4 * 10 + 4.6, 8 + 3 * 9.4 + 4.3], 9, 'a') + circ([10 + 10 * 10 + 4.6, 8 + 6 * 9.4 + 4.3], 9, 'a');
+  };
+  F['Clamping / Filter Glossy'] = () => {
+    const r = rng(5), vals = Array.from({ length: 22 }, (_, i) => (i === 7 ? 80 : i === 16 ? 66 : 6 + r() * 10));
+    let s = axes(10, 8, 152, 90);
+    const cl = 30;
+    vals.forEach((v, i) => {
+      const x = 14 + i * 6.3;
+      if (v > cl) s += rect(x, 90 - v, 4.4, v - cl, '', 0, { fill: 'none', stroke: '#ff5c5c', 'stroke-dasharray': '2 2', 'stroke-width': 0.7 });
+      s += rect(x, 90 - Math.min(v, cl), 4.4, Math.min(v, cl), v > cl ? 'fA' : 'fm');
+    });
+    s += pl([[10, 90 - cl], [152, 90 - cl]], 'x');
+    return s + tx([150, 90 - cl - 4], 'clamp', 'tx sm', 'end') + tx([150, 14], 'lost light', 'sm', 'end');
+  };
   // ------------------------------------------------------------------ public
   const cache = {};
   APP.glossFig = (key) => {

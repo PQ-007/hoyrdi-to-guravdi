@@ -199,7 +199,7 @@
   const body = {
     en: `
 <h2>A modifier you build yourself</h2>
-<p>Chapter 12’s modifiers are fixed functions from a mesh to a mesh. <strong>Geometry Nodes</strong> is a modifier whose inside you build out of nodes, like the shader nodes of chapter 13, but working on whole geometry instead of one pixel’s colour. The tree always runs from <b>Group Input</b> (the original mesh) to <b>Group Output</b> (what you see). Everything in between is procedural: change the input mesh or a number, and the whole result is rebuilt. Nothing is destructive until you apply it.</p>
+<p>Chapter {{#modeling}}’s modifiers are fixed functions from a mesh to a mesh. <strong>Geometry Nodes</strong> is a modifier whose inside you build out of nodes, like the shader nodes of chapter {{#nodes}}, but working on whole geometry instead of one pixel’s colour. The tree always runs from <b>Group Input</b> (the original mesh) to <b>Group Output</b> (what you see). Everything in between is procedural: change the input mesh or a number, and the whole result is rebuilt. Nothing is destructive until you apply it.</p>
 <p>The new kind of wire is <span class="sock" style="--c:#00d6a3"></span><b>Geometry</b> (teal): a mesh, curves, points, a volume or instances, travelling as one package. Nodes like <em>Transform Geometry</em>, <em>Subdivide Mesh</em>, <em>Extrude Mesh</em>, <em>Join Geometry</em> or <em>Mesh Boolean</em> take a geometry and return a changed one.</p>
 
 <h2>Attributes: data stored on every element</h2>
@@ -265,7 +265,7 @@ ${box('key', 'mn', `<p>Geometry Nodes бол зангилаагаар бүтээ
 
     ja: `
 <h2>自分で組み立てるモディファイアー</h2>
-<p>第12章のモディファイアーは、メッシュからメッシュへの決まった関数でした。<strong>ジオメトリノード</strong>は、中身を自分でノードから組み立てるモディファイアーです。第13章のシェーダーノードに似ていますが、1ピクセルの色ではなくジオメトリ全体を扱います。ツリーは必ず <b>Group Input</b>（元のメッシュ）から <b>Group Output</b>（画面に見えるもの）へ流れます。そのあいだはすべてプロシージャル。入力メッシュや数値を変えれば、結果全体が作り直されます。適用するまでは何も壊れません。</p>
+<p>第{{#modeling}}章のモディファイアーは、メッシュからメッシュへの決まった関数でした。<strong>ジオメトリノード</strong>は、中身を自分でノードから組み立てるモディファイアーです。第{{#nodes}}章のシェーダーノードに似ていますが、1ピクセルの色ではなくジオメトリ全体を扱います。ツリーは必ず <b>Group Input</b>（元のメッシュ）から <b>Group Output</b>（画面に見えるもの）へ流れます。そのあいだはすべてプロシージャル。入力メッシュや数値を変えれば、結果全体が作り直されます。適用するまでは何も壊れません。</p>
 <p>新しい種類のワイヤーが <span class="sock" style="--c:#00d6a3"></span><b>Geometry</b>（青緑）です。メッシュ、カーブ、点、ボリューム、インスタンスをひとまとめにして運びます。<em>Transform Geometry</em>、<em>Subdivide Mesh</em>、<em>Extrude Mesh</em>、<em>Join Geometry</em>、<em>Mesh Boolean</em> などのノードは、ジオメトリを受け取って変えたものを返します。</p>
 
 <h2>属性：要素ごとに保存されたデータ</h2>
@@ -299,7 +299,7 @@ ${box('key', 'ja', `<p>ジオメトリノードは、ノードで組み立てる
 
   APP.chapter({
     id: 'geonodes',
-    num: 16,
+    num: 23,
     part: 3,
     title: { en: 'Geometry Nodes: procedural modeling', mn: 'Geometry Nodes: процедур загварчлал', ja: 'ジオメトリノード：プロシージャルモデリング' },
     lead: {

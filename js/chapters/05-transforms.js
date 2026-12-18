@@ -243,7 +243,7 @@ ${box('try', 'en', `<p>Watch both animations. Same two steps, opposite order, co
 <h2>Parenting: matrices in a chain</h2>
 <p>When you make object B a child of object A, B's transform is measured in A's space. B's final (world) matrix is just a product:</p>
 <div class="eq"><i>M</i><sub>world</sub>(B) = <i>M</i><sub>world</sub>(A) · <i>M</i><sub>local</sub>(B)</div>
-<p>A moon belongs to a planet, which belongs to a sun. A hand belongs to a forearm, which belongs to an upper arm, which belongs to a body. Every frame, the computer multiplies down the chain. Animation skeletons (chapter 11) work exactly like this.</p>
+<p>A moon belongs to a planet, which belongs to a sun. A hand belongs to a forearm, which belongs to an upper arm, which belongs to a body. Every frame, the computer multiplies down the chain. Animation skeletons (chapter {{#animation}}) work exactly like this.</p>
 <div data-w="parenting"></div>
 ${box('blender', 'en', `<ul>
 <li><kbd>G</kbd>, <kbd>R</kbd>, <kbd>S</kbd>: move (grab), rotate, scale. Add an axis letter and a number: <kbd>S</kbd> <kbd>Z</kbd> <kbd>2</kbd> <kbd>Enter</kbd> doubles the height.</li>
@@ -288,7 +288,7 @@ ${box('try', 'mn', `<p>Хоёр анимацийг ажигла. Ижил хоё
 <h2>Эцэг-хүүхэд холбоо (parenting): матрицын гинж</h2>
 <p>B объектыг A объектын хүүхэд болгоход B-ийн хувиргалт A-ийн орон зайд хэмжигдэнэ. B-ийн эцсийн (ертөнцийн) матриц нь зүгээр л үржвэр:</p>
 <div class="eq"><i>M</i><sub>world</sub>(B) = <i>M</i><sub>world</sub>(A) · <i>M</i><sub>local</sub>(B)</div>
-<p>Сар гаригт харьяалагдана, гариг наранд харьяалагдана. Гар нь шуунд, шуу нь бугалганд, бугалга нь биед харьяалагдана. Кадр бүрт компьютер гинжийг даган үржүүлнэ. Анимацийн араг яс (11-р бүлэг) яг ингэж ажилладаг.</p>
+<p>Сар гаригт харьяалагдана, гариг наранд харьяалагдана. Гар нь шуунд, шуу нь бугалганд, бугалга нь биед харьяалагдана. Кадр бүрт компьютер гинжийг даган үржүүлнэ. Анимацийн араг яс ({{#animation}}-р бүлэг) яг ингэж ажилладаг.</p>
 <div data-w="parenting"></div>
 ${box('blender', 'mn', `<ul>
 <li><kbd>G</kbd>, <kbd>R</kbd>, <kbd>S</kbd>: зөөх (grab), эргүүлэх, масштаблах. Тэнхлэгийн үсэг, тоо нэмж болно: <kbd>S</kbd> <kbd>Z</kbd> <kbd>2</kbd> <kbd>Enter</kbd> өндрийг хоёр дахин нэмэгдүүлнэ.</li>
@@ -333,7 +333,7 @@ ${box('try', 'ja', `<p>2つのアニメーションを見比べよう。同じ2�
 <h2>ペアレント（親子関係）：行列の鎖</h2>
 <p>オブジェクトBをAの子にすると、Bのトランスフォームは「Aから見た空間」で測られます。Bの最終的な（ワールド）行列は、単なる積です：</p>
 <div class="eq"><i>M</i><sub>world</sub>(B) = <i>M</i><sub>world</sub>(A) · <i>M</i><sub>local</sub>(B)</div>
-<p>月は惑星に属し、惑星は太陽に属します。手は前腕に、前腕は上腕に、上腕は体に属します。毎フレーム、コンピュータはこの鎖をたどってかけ算をします。アニメーションの骨格（第11章）は、まさにこのしくみです。</p>
+<p>月は惑星に属し、惑星は太陽に属します。手は前腕に、前腕は上腕に、上腕は体に属します。毎フレーム、コンピュータはこの鎖をたどってかけ算をします。アニメーションの骨格（第{{#animation}}章）は、まさにこのしくみです。</p>
 <div data-w="parenting"></div>
 ${box('blender', 'ja', `<ul>
 <li><kbd>G</kbd>・<kbd>R</kbd>・<kbd>S</kbd>：移動（グラブ）・回転・拡大縮小。軸の文字と数値を続けて押せます：<kbd>S</kbd> <kbd>Z</kbd> <kbd>2</kbd> <kbd>Enter</kbd> で高さが2倍に。</li>

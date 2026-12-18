@@ -10,7 +10,13 @@
   if (!APP.LANGS.some((l) => l[0] === APP.lang)) APP.lang = 'en';
 
   // L({en, mn, ja}) → the string for the current language
-  APP.L = (o) => (o == null ? '' : typeof o === 'string' || typeof o === 'number' ? String(o) : o[APP.lang] ?? o.en);
+  // Text in chapters writes cross-references as {{#chapterId}}; it becomes that chapter's number here,
+  // so chapters can be inserted or moved without rewriting every "chapter 12" by hand.
+  const refs = (s) => (s.includes('{{#') ? s.replace(/\{\{#([a-z0-9]+)\}\}/g, (m, id) => {
+    const c = APP.chapters.find((c) => c.id === id);
+    return c && c.num != null ? String(c.num) : '?';
+  }) : s);
+  APP.L = (o) => refs(o == null ? '' : typeof o === 'string' || typeof o === 'number' ? String(o) : o[APP.lang] ?? o.en);
   const L = APP.L;
 
   APP.PARTS = {
@@ -22,7 +28,11 @@
   };
 
   APP.chapters = [];
-  APP.chapter = (def) => APP.chapters.push(def);
+  // Chapters are numbered in the order their scripts load (index.html); a chapter with num: null (the glossary) has none.
+  APP.chapter = (def) => {
+    if (def.num !== null) def.num = APP.chapters.filter((c) => c.num != null).length;
+    APP.chapters.push(def);
+  };
 
   // Callout boxes used inside chapter text: box('try', 'ja', '<p>...</p>')
   const BOXT = {
@@ -510,7 +520,7 @@
           <p class="tagline">${L(HOME.tagline)}</p>
           <p class="hero-actions">
             <a class="button primary" href="#${(resume || all[0]).id}">${resume ? `${L(HOME.cont)}: ${L(resume.title)}` : L(HOME.start)} →</a>
-            <a class="button" href="#render">${L(HOME.blender)}</a>
+            <a class="button" href="#blender">${L(HOME.blender)}</a>
             <a class="button" href="#glossary">${L(T.glossary)}</a>
           </p>
         </div>

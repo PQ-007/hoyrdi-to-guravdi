@@ -266,7 +266,7 @@
 <p>Every texture is a function of a <strong>position</strong>. The <b>Texture Coordinate</b> node offers several positions for the same point on the surface:</p>
 <ul><li><b>Generated</b>: the object’s bounding box stretched to 0…1 on each axis. The default for procedural textures.</li>
 <li><b>Object</b>: the point in the object’s own local space (chapter 6). It follows the object when you move it, and is not stretched.</li>
-<li><b>UV</b>: the hand-made 2D address from chapter 10. The default for Image Textures.</li></ul>
+<li><b>UV</b>: the hand-made 2D address from chapter {{#materials}}. The default for Image Textures.</li></ul>
 <p>The <b>Mapping</b> node then moves, rotates and scales that coordinate. It is nothing more than the transform matrix of chapter 5 applied to a vector. There is a famous surprise: scaling the coordinate by 2 makes the texture look <em>half as big</em>, because each point now reads the texture from twice as far along. You are scaling the ruler, not the picture.</p>
 <div data-w="nodeLab"></div>
 ${box('try', 'en', `<ul><li>Hover the sphere. The panel follows <em>that one pixel</em> from coordinate to colour, node by node.</li>
@@ -290,7 +290,7 @@ ${box('try', 'en', `<ul><li>With the <b>Gradient</b> input, try <b>Power</b>: B 
 <li>Switch the input to <b>Noise</b> and try <b>Map Range</b>: narrowing From Min and From Max boosts contrast exactly like the ColorRamp stops above. Turn off <b>Clamp</b> and look at the orange tint: the values above 1 are still there and will affect anything you plug them into.</li></ul>`)}
 
 <h2>Bumps without geometry</h2>
-<p>The <b>Bump</b> node turns any grey value into a fake surface. It treats the value as a height, measures how fast it changes between neighbouring points (its derivative, the slope) and tilts the normal by that slope, just like the normal map in chapter 10. Plug the result into the BSDF’s <em>Normal</em> input and the lighting reacts as if the surface were rough. <em>Strength</em> scales the tilt; <em>Distance</em> says how tall the bumps are in metres.</p>
+<p>The <b>Bump</b> node turns any grey value into a fake surface. It treats the value as a height, measures how fast it changes between neighbouring points (its derivative, the slope) and tilts the normal by that slope, just like the normal map in chapter {{#materials}}. Plug the result into the BSDF’s <em>Normal</em> input and the lighting reacts as if the surface were rough. <em>Strength</em> scales the tilt; <em>Distance</em> says how tall the bumps are in metres.</p>
 ${box('blender', 'en', `<ul>
 <li><kbd>Shift</kbd>+<kbd>A</kbd> adds a node; drag from a socket to make a link; <kbd>Ctrl</kbd>+right-drag cuts links; <kbd>M</kbd> mutes a node; <kbd>Ctrl</kbd>+<kbd>G</kbd> groups nodes into your own reusable node and <kbd>Tab</kbd> opens a group.</li>
 <li>Turn on the built-in <b>Node Wrangler</b> add-on. Then <kbd>Ctrl</kbd>+<kbd>T</kbd> on a texture adds a Texture Coordinate + Mapping pair, and <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+click on any node previews just that node’s output. It is the best way to debug a tree: look at each step, like the panel above.</li>
@@ -358,7 +358,7 @@ ${box('key', 'mn', `<p>Шэйдер зангилааны мод бол сүүд�
 <p>テクスチャはすべて<strong>位置</strong>の関数です。<b>Texture Coordinate</b> ノードは、面上の同じ点について複数の位置を提供します：</p>
 <ul><li><b>Generated</b>：オブジェクトのバウンディングボックスを各軸0〜1に引き伸ばしたもの。プロシージャルテクスチャの既定値。</li>
 <li><b>Object</b>：オブジェクト自身のローカル空間での点（第6章）。オブジェクトを動かすとついてきて、伸びません。</li>
-<li><b>UV</b>：第10章の手作りの2D住所。Image Textureの既定値。</li></ul>
+<li><b>UV</b>：第{{#materials}}章の手作りの2D住所。Image Textureの既定値。</li></ul>
 <p>次に <b>Mapping</b> ノードがその座標を移動・回転・拡大縮小します。これは第5章のトランスフォーム行列をベクトルに掛けているだけです。有名な落とし穴があります。座標を2倍に拡大すると、テクスチャは<em>半分の大きさ</em>に見えます。各点がテクスチャを2倍遠くまで読みに行くからです。拡大しているのは絵ではなく、ものさしの方なのです。</p>
 <div data-w="nodeLab"></div>
 ${box('try', 'ja', `<ul><li>球の上にホバーしてください。パネルが<em>そのピクセル1つ</em>を、座標から色までノードごとに追いかけます。</li>
@@ -382,7 +382,7 @@ ${box('try', 'ja', `<ul><li><b>Gradient</b> 入力で <b>Power</b> を試しま�
 <li>入力を <b>Noise</b> にして <b>Map Range</b> を試しましょう。From MinとFrom Maxを狭めると、上のColorRampのストップとまったく同じようにコントラストが上がります。<b>Clamp</b> をオフにしてオレンジの色みを見てください。1を超えた値はちゃんと残っていて、つないだ先すべてに影響します。</li></ul>`)}
 
 <h2>ジオメトリなしの凹凸</h2>
-<p><b>Bump</b> ノードは、どんなグレーの値もニセの表面に変えます。値を高さとみなし、隣り合う点のあいだでどれだけ速く変わるか（微分＝傾き）を測って、その傾きだけ法線を傾けます。第10章のノーマルマップと同じ考え方です。結果をBSDFの <em>Normal</em> 入力につなぐと、ライティングが表面をデコボコだと思って反応します。<em>Strength</em> は傾きの強さ、<em>Distance</em> は凹凸の高さ（メートル）です。</p>
+<p><b>Bump</b> ノードは、どんなグレーの値もニセの表面に変えます。値を高さとみなし、隣り合う点のあいだでどれだけ速く変わるか（微分＝傾き）を測って、その傾きだけ法線を傾けます。第{{#materials}}章のノーマルマップと同じ考え方です。結果をBSDFの <em>Normal</em> 入力につなぐと、ライティングが表面をデコボコだと思って反応します。<em>Strength</em> は傾きの強さ、<em>Distance</em> は凹凸の高さ（メートル）です。</p>
 ${box('blender', 'ja', `<ul>
 <li><kbd>Shift</kbd>+<kbd>A</kbd> でノード追加。ソケットからドラッグしてリンク。<kbd>Ctrl</kbd>+右ドラッグでリンクを切断。<kbd>M</kbd> でノードをミュート。<kbd>Ctrl</kbd>+<kbd>G</kbd> でノードをまとめて再利用できる自作ノード（グループ）にし、<kbd>Tab</kbd> で中を開く。</li>
 <li>標準アドオン <b>Node Wrangler</b> をオンにしましょう。テクスチャ上で <kbd>Ctrl</kbd>+<kbd>T</kbd> を押すとTexture Coordinate＋Mappingの組が追加され、どのノードでも <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+クリックでそのノードの出力だけをプレビューできます。ツリーのデバッグには最適です。上のパネルのように、1ステップずつ見ましょう。</li>
@@ -393,7 +393,7 @@ ${box('key', 'ja', `<p>シェーダーノードツリーは、シェーディン
 
   APP.chapter({
     id: 'nodes',
-    num: 13,
+    num: 20,
     part: 3,
     title: { en: 'Shader nodes: materials as math', mn: 'Шэйдер зангилаа: материал бол математик', ja: 'シェーダーノード：マテリアルは数式' },
     lead: {

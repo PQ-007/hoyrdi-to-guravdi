@@ -532,7 +532,7 @@
 <p>A mesh stores a shape as many flat pieces. A <strong>curve</strong> stores it as a few <em>control points</em> plus a rule that fills in everything between them. Five points can describe a smooth logo outline, a camera path, a cable, a road or the stem of a flower, at any zoom and any resolution. Blender has two kinds of curve object, <b>Bézier</b> and <b>NURBS</b>, and the newer hair-and-Geometry-Nodes <b>Curves</b> object uses the same math. When Blender displays or renders a curve, it turns it into straight segments, and how many it uses is your choice.</p>
 
 <h2>Bézier curves: repeated lerp</h2>
-<p>A cubic Bézier segment has four points: it starts at P0, ends at P3, and the two “handles” P1 and P2 pull the curve towards themselves without touching it. The cleanest way to compute a point on it is <strong>de Casteljau’s algorithm</strong>, which only ever does linear interpolation (lerp, chapter 11). Pick t between 0 and 1. Lerp along each of the three legs of the control polygon (the pink points), then along the two pink lines (cyan), then once more: that last point is on the curve, and the cyan line is exactly its tangent.</p>
+<p>A cubic Bézier segment has four points: it starts at P0, ends at P3, and the two “handles” P1 and P2 pull the curve towards themselves without touching it. The cleanest way to compute a point on it is <strong>de Casteljau’s algorithm</strong>, which only ever does linear interpolation (lerp, chapter {{#animation}}). Pick t between 0 and 1. Lerp along each of the three legs of the control polygon (the pink points), then along the two pink lines (cyan), then once more: that last point is on the curve, and the cyan line is exactly its tangent.</p>
 <p>Multiply it all out and you get four weights, the <strong>Bernstein polynomials</strong>:</p>
 <div class="eq">B(t) = (1−t)³ P0 + 3(1−t)²t P1 + 3(1−t)t² P2 + t³ P3</div>
 <p>The weights are never negative and always add up to 1, so every point of the curve is an average of the control points. That gives two useful promises: the curve stays inside the shape the four points enclose (the <em>convex hull</em>), and moving the whole set of points (or rotating or scaling it, chapter 5) moves the curve the same way.</p>
@@ -576,7 +576,7 @@ ${box('try', 'en', `<ul><li>With <b>Tangent</b>, follow the square profile: arou
 ${box('blender', 'en', `<ul><li><kbd>Shift</kbd>+<kbd>A</kbd> ▸ Curve: Bézier, Circle, Path (NURBS). In Edit Mode, <kbd>E</kbd> extrudes a new point, <kbd>V</kbd> sets the handle type, <kbd>Ctrl</kbd>+<kbd>T</kbd> tilts, <kbd>Alt</kbd>+<kbd>S</kbd> scales the bevel radius at a point.</li>
 <li>Object Data properties ▸ <b>Shape</b>: Resolution Preview U / Render U, <b>Twist Method</b>, Smooth. ▸ <b>Geometry</b>: Offset, Extrude, Bevel (Round / Object / Profile), Fill Caps.</li>
 <li>A curve is also a perfect animation path: <b>Follow Path</b> constraint or <b>Curve</b> modifier (bend a mesh along it). When you are done, <b>Object ▸ Convert ▸ Mesh</b> bakes the current resolution into real polygons.</li>
-<li>Geometry Nodes (chapter 16): <b>Curve to Mesh</b> is the same sweep, with the profile as a second input; <b>Resample Curve</b> controls the segment count; the “Normal” of a curve uses the same three twist methods.</li></ul>`)}
+<li>Geometry Nodes (chapter {{#geonodes}}): <b>Curve to Mesh</b> is the same sweep, with the profile as a second input; <b>Resample Curve</b> controls the segment count; the “Normal” of a curve uses the same three twist methods.</li></ul>`)}
 ${box('key', 'en', `<p>A Bézier segment is lerp repeated three times; its points are weighted averages of four control points with Bernstein weights. Handle types decide the smoothness at the knots (G0 corner, G1 tangent, G2 curvature). NURBS add basis functions for local control and weights for exact circles. To become geometry a curve is sampled into segments and a profile is swept along a frame whose normal, chosen by the twist method, decides whether it twists.</p>`)}`,
 
     mn: `
@@ -584,7 +584,7 @@ ${box('key', 'en', `<p>A Bézier segment is lerp repeated three times; its point
 <p>Меш хэлбэрийг олон хавтгай хэсгээр хадгалдаг. <strong>Муруй</strong> харин цөөн <em>удирдах цэг</em> ба тэдгээрийн хоорондыг бүгдийг нь нөхөх дүрмээр хадгална. Таван цэг гөлгөр логоны хүрээ, камерын зам, кабель, зам эсвэл цэцгийн ишийг ямар ч томруулалт, ямар ч нягтралтай дүрсэлж чадна. Blender-т хоёр төрлийн муруй объект бий: <b>Bézier</b> ба <b>NURBS</b>; шинэ үс ба Geometry Nodes-ийн <b>Curves</b> объект ч мөн адил математик ашигладаг. Blender муруйг харуулах, рендерлэхдээ шулуун хэрчмүүд болгох бөгөөд хэдийг ашиглахыг та сонгоно.</p>
 
 <h2>Безье муруй: давтсан lerp</h2>
-<p>Куб Безье хэсэг дөрвөн цэгтэй: P0-оос эхэлж P3-т дуусах бөгөөд хоёр «бариул» P1, P2 муруйг өөр рүүгээ татах ч хүрдэггүй. Түүн дээрх цэгийг тооцох хамгийн цэвэр арга бол <strong>де Кастельжогийн алгоритм</strong>: зөвхөн шугаман интерполяц (lerp, 11-р бүлэг) хийнэ. 0-ээс 1 хүртэлх t сонго. Удирдах олон өнцөгтийн гурван хөл тус бүрээр lerp хий (ягаан цэгүүд), дараа нь хоёр ягаан шугамаар (цэнхэр), дахиад нэг удаа: тэр сүүлийн цэг муруй дээр байх ба цэнхэр шугам яг түүний шүргэгч.</p>
+<p>Куб Безье хэсэг дөрвөн цэгтэй: P0-оос эхэлж P3-т дуусах бөгөөд хоёр «бариул» P1, P2 муруйг өөр рүүгээ татах ч хүрдэггүй. Түүн дээрх цэгийг тооцох хамгийн цэвэр арга бол <strong>де Кастельжогийн алгоритм</strong>: зөвхөн шугаман интерполяц (lerp, {{#animation}}-р бүлэг) хийнэ. 0-ээс 1 хүртэлх t сонго. Удирдах олон өнцөгтийн гурван хөл тус бүрээр lerp хий (ягаан цэгүүд), дараа нь хоёр ягаан шугамаар (цэнхэр), дахиад нэг удаа: тэр сүүлийн цэг муруй дээр байх ба цэнхэр шугам яг түүний шүргэгч.</p>
 <p>Бүгдийг задалж үржүүлбэл дөрвөн жин буюу <strong>Бернштейний олон гишүүнт</strong> гарна:</p>
 <div class="eq">B(t) = (1−t)³ P0 + 3(1−t)²t P1 + 3(1−t)t² P2 + t³ P3</div>
 <p>Жингүүд хэзээ ч сөрөг биш, нийлбэр нь үргэлж 1 тул муруйн цэг бүр удирдах цэгүүдийн дундаж. Үүнээс хоёр хэрэгтэй баталгаа гарна: муруй дөрвөн цэгийн хүрээлсэн дүрс дотор (<em>гүдгэр бүрхүүл</em>) үлдэнэ, мөн бүх цэгийг хөдөлгөх (эсвэл эргүүлэх, масштаблах, 5-р бүлэг) нь муруйг ч яг адил хөдөлгөнө.</p>
@@ -628,7 +628,7 @@ ${box('try', 'mn', `<ul><li><b>Tangent</b>-тэй үед дөрвөлжин пр
 ${box('blender', 'mn', `<ul><li><kbd>Shift</kbd>+<kbd>A</kbd> ▸ Curve: Bézier, Circle, Path (NURBS). Edit Mode-д <kbd>E</kbd> шинэ цэг extrude хийнэ, <kbd>V</kbd> бариулын төрөл, <kbd>Ctrl</kbd>+<kbd>T</kbd> tilt, <kbd>Alt</kbd>+<kbd>S</kbd> цэг дээрх bevel-ийн радиусыг масштаблана.</li>
 <li>Object Data тохиргоо ▸ <b>Shape</b>: Resolution Preview U / Render U, <b>Twist Method</b>, Smooth. ▸ <b>Geometry</b>: Offset, Extrude, Bevel (Round / Object / Profile), Fill Caps.</li>
 <li>Муруй бол төгс анимэйшны зам: <b>Follow Path</b> constraint эсвэл <b>Curve</b> модификатор (мешийг дагуу нь нугална). Дуусаад <b>Object ▸ Convert ▸ Mesh</b> одоогийн нягтралыг жинхэнэ полигон болгоно.</li>
-<li>Geometry Nodes (16-р бүлэг): <b>Curve to Mesh</b> бол хоёр дахь оролтоороо профайл авдаг яг адил шүүрдэлт; <b>Resample Curve</b> хэрчмийн тоог удирдана; муруйн «Normal» ижил гурван мушгиралтын аргыг ашиглана.</li></ul>`)}
+<li>Geometry Nodes ({{#geonodes}}-р бүлэг): <b>Curve to Mesh</b> бол хоёр дахь оролтоороо профайл авдаг яг адил шүүрдэлт; <b>Resample Curve</b> хэрчмийн тоог удирдана; муруйн «Normal» ижил гурван мушгиралтын аргыг ашиглана.</li></ul>`)}
 ${box('key', 'mn', `<p>Безье хэсэг бол гурван удаа давтсан lerp; түүний цэгүүд Бернштейний жинтэй дөрвөн удирдах цэгийн жигнэсэн дундаж. Бариулын төрөл зангилаан дээрх гөлгөр байдлыг шийднэ (G0 булан, G1 шүргэгч, G2 муруйлт). NURBS орон нутгийн удирдлагад суурь функц, яг тойрогт жин нэмнэ. Геометр болохын тулд муруйг хэрчмүүдэд хувааж, мушгиралтын аргаар сонгосон нормальтай хүрээний дагуу профайл шүүрдэх ба тэр нормаль мушгирах эсэхийг шийднэ.</p>`)}`,
 
     ja: `
@@ -636,7 +636,7 @@ ${box('key', 'mn', `<p>Безье хэсэг бол гурван удаа дав
 <p>メッシュは形をたくさんの平らな面で保存します。<strong>曲線</strong>は、少しの<em>制御点</em>と、そのあいだを埋めるルールで形を保存します。5つの点で、なめらかなロゴの輪郭、カメラの軌道、ケーブル、道路、花の茎を、どれだけ拡大しても、どんな解像度でも表せます。Blenderには<b>ベジェ</b>と<b>NURBS</b>の2種類の曲線オブジェクトがあり、新しいヘア／ジオメトリノード用の<b>Curves</b>オブジェクトも同じ数学を使います。表示やレンダリングのとき、Blenderは曲線を直線の線分に変えます。何本に分けるかはあなたが決めます。</p>
 
 <h2>ベジェ曲線：lerpのくり返し</h2>
-<p>3次ベジェの1区間は4つの点でできています。P0から始まりP3で終わり、2つの「ハンドル」P1とP2は曲線を自分の方へ引き寄せますが、通りはしません。曲線上の点をいちばんすっきり計算するのが<strong>ド・カステリョのアルゴリズム</strong>で、使うのは線形補間（lerp、第11章）だけです。0〜1のtを選び、制御多角形の3本の辺それぞれでlerp（ピンクの点）、次にピンクの2本の線でlerp（シアン）、最後にもう1回。その点が曲線上の点で、シアンの線がちょうどその接線です。</p>
+<p>3次ベジェの1区間は4つの点でできています。P0から始まりP3で終わり、2つの「ハンドル」P1とP2は曲線を自分の方へ引き寄せますが、通りはしません。曲線上の点をいちばんすっきり計算するのが<strong>ド・カステリョのアルゴリズム</strong>で、使うのは線形補間（lerp、第{{#animation}}章）だけです。0〜1のtを選び、制御多角形の3本の辺それぞれでlerp（ピンクの点）、次にピンクの2本の線でlerp（シアン）、最後にもう1回。その点が曲線上の点で、シアンの線がちょうどその接線です。</p>
 <p>全部を展開すると、4つの重み、<strong>バーンスタイン多項式</strong>が出てきます：</p>
 <div class="eq">B(t) = (1−t)³ P0 + 3(1−t)²t P1 + 3(1−t)t² P2 + t³ P3</div>
 <p>重みは決して負にならず、合計は常に1。つまり曲線のどの点も制御点の平均です。ここから2つの便利な約束が出ます。曲線は4点が囲む形（<em>凸包</em>）の中にとどまり、点全体を動かす（回転・拡大縮小も、第5章）と曲線も同じように動きます。</p>
@@ -680,13 +680,13 @@ ${box('try', 'ja', `<ul><li><b>Tangent</b> で四角い断面を追いかける�
 ${box('blender', 'ja', `<ul><li><kbd>Shift</kbd>+<kbd>A</kbd> ▸ カーブ：ベジェ、円、パス（NURBS）。編集モードで <kbd>E</kbd> で点を押し出し、<kbd>V</kbd> でハンドルタイプ、<kbd>Ctrl</kbd>+<kbd>T</kbd> でチルト、<kbd>Alt</kbd>+<kbd>S</kbd> でその点のベベル半径を拡大縮小。</li>
 <li>オブジェクトデータプロパティ ▸ <b>シェイプ</b>：Resolution Preview U / Render U、<b>Twist Method</b>、スムーズ。▸ <b>ジオメトリ</b>：オフセット、押し出し、ベベル（Round / Object / Profile）、Fill Caps。</li>
 <li>曲線はアニメーションの経路にもぴったり：<b>Follow Path</b> コンストレイントや <b>Curve</b> モディファイアー（メッシュを曲線に沿って曲げる）。仕上がったら <b>オブジェクト ▸ 変換 ▸ メッシュ</b> で今の解像度のまま本物のポリゴンにできます。</li>
-<li>ジオメトリノード（第16章）：<b>Curve to Mesh</b> は断面を2つめの入力にとる同じ掃引。<b>Resample Curve</b> で分割数を決め、曲線の「Normal」も同じ3つのねじれ方式を使います。</li></ul>`)}
+<li>ジオメトリノード（第{{#geonodes}}章）：<b>Curve to Mesh</b> は断面を2つめの入力にとる同じ掃引。<b>Resample Curve</b> で分割数を決め、曲線の「Normal」も同じ3つのねじれ方式を使います。</li></ul>`)}
 ${box('key', 'ja', `<p>ベジェの1区間はlerpを3回くり返したもので、その点はバーンスタインの重みによる4つの制御点の加重平均。ハンドルタイプが制御点でのなめらかさ（G0角、G1接線、G2曲率）を決める。NURBSは局所制御のための基底関数と、正確な円のためのウェイトを加える。ジオメトリにするとき、曲線は線分に分けられ、ねじれ方式で選んだ法線をもつフレームに沿って断面が掃引される。その法線がねじれるかどうかを決める。</p>`)}`,
   };
 
   APP.chapter({
     id: 'curves',
-    num: 17,
+    num: 24,
     part: 4,
     title: { en: 'Curves: Bézier & NURBS', mn: 'Муруй: Безье ба NURBS', ja: 'カーブ：ベジェとNURBS' },
     lead: {

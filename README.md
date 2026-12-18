@@ -13,22 +13,55 @@ python3 -m http.server 8000   # then open http://localhost:8000
 
 ## Chapters
 
-| # | Part I: from 3D points to 2D pixels | # | Part II: how 3D software works |
-|---|---|---|---|
-| 0 | Introduction | 9 | Viewport vs. render (path tracer) |
-| 1 | Coordinates & vectors | 10 | Materials, UVs & textures |
-| 2 | Meshes | 11 | Animation & rigging |
-| 3 | Projection | 12 | Modeling, modifiers & the pipeline |
-| 4 | Rotation & trigonometry | | |
-| 5 | Matrices & transforms | | **Part III: deeper into Blender** |
-| 6 | Camera & the graphics pipeline | 13 | Shader nodes: materials as math |
-| 7 | Normals, light & depth | 14 | Lights, camera & colour (exposure, AgX, depth of field) |
-| 8 | Rasterization & shaders (live WebGL editor) | 15 | Physics & simulation (integrators, cloth, tunnelling) |
-| | **Part IV: Blender, further** | 16 | Geometry Nodes: procedural modeling |
-| 17 | Curves: Bézier & NURBS (de Casteljau, handles, bevel & twist) | | |
-| 18 | Volumes & subsurface scattering (Beer–Lambert, ray marching) | | |
-| 19 | Compositing & render passes (alpha, mist, glare) | | |
-| 20 | Rigging deeper: IK chains, constraints & drivers | ★ | Glossary (about 116 terms, each with a drawing) |
+**Part I: from 3D points to 2D pixels**
+
+| # | Chapter |
+|---|---|
+| 0 | Introduction |
+| 1 | Coordinates & vectors |
+| 2 | Meshes |
+| 3 | Projection |
+| 4 | Rotation, trigonometry & quaternions (slerp) |
+| 5 | Matrices & transforms |
+| 6 | Camera & the graphics pipeline |
+| 7 | Normals, light & depth |
+| 8 | Rasterization & shaders (live WebGL editor) |
+| 9 | Texture sampling, mipmaps & colour space |
+| 10 | Real-time tricks: shadow maps, SSAO, reflections & probes |
+
+**Part II: how 3D software works**
+
+| # | Chapter |
+|---|---|
+| 11 | How Blender thinks: data-blocks, origins, pivots & orientations |
+| 12 | Viewport vs. render (path tracer, light paths, fireflies & clamping) |
+| 13 | Materials, UVs & textures |
+| 14 | How surfaces reflect: BSDF, microfacets & Fresnel |
+| 15 | Modeling, modifiers & the pipeline |
+| 16 | Edit Mode in practice: extrude, proportional editing, normals |
+| 17 | Sculpting, retopology & baking |
+| 18 | Animation & rigging |
+| 19 | Animation in practice: Graph Editor, timing & the NLA |
+
+**Part III: deeper into Blender**
+
+| # | Chapter |
+|---|---|
+| 20 | Shader nodes: materials as math |
+| 21 | Lights, camera & colour (World HDRI, exposure, AgX, depth of field) |
+| 22 | Physics & simulation (integrators, cloth, tunnelling) |
+| 23 | Geometry Nodes: procedural modeling |
+
+**Part IV: Blender, further**
+
+| # | Chapter |
+|---|---|
+| 24 | Curves: Bézier & NURBS (de Casteljau, handles, bevel & twist) |
+| 25 | Volumes & subsurface scattering (Beer–Lambert, ray marching) |
+| 26 | Compositing & render passes (alpha, mist, glare) |
+| 27 | Rigging deeper: IK chains, constraints & drivers |
+| 28 | Export & the game pipeline: axes, formats, LODs & draw calls |
+| ★ | Glossary (175 terms, each with a drawing) |
 
 ## How it is built
 
@@ -37,4 +70,5 @@ python3 -m http.server 8000   # then open http://localhost:8000
 - `js/core/view3d.js`: a small 3D viewer drawn with Canvas 2D.
 - `js/core/raster.js`: a software rasterizer with a z-buffer.
 - `js/core/app.js`: the router, language switching and UI helpers.
-- `js/chapters/NN-*.js`: one file per chapter. Each holds its text in all three languages and its interactive widgets.
+- `js/chapters/NN-*.js`: one file per chapter. Each holds its text in all three languages and its interactive widgets. Chapters are numbered by load order, and text refers to later chapters with `{{#id}}` tokens, so files can be renumbered freely.
+- `js/core/figures.js` and `js/core/glossfigs.js`: the chapter drawings and the glossary drawings.

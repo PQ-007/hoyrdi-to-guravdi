@@ -201,7 +201,7 @@ ${box('try', 'en', `<ul><li>In <b>Vertex</b> mode, click a corner and move its s
 
 <h2>Triangles: what the graphics card really draws</h2>
 <p>The graphics card (GPU) only draws triangles. Three points always lie on one flat plane, and a triangle can never be bent or concave, so it is simple and fast to fill. Before drawing, every quad is split into 2 triangles and every n-gon into <span class="m">n − 2</span> triangles. Turn on <b>Triangulate</b> to see the hidden diagonals.</p>
-<p>So why do 3D artists prefer quads? Quads line up into clean rows called <strong>edge loops</strong> that follow the shape. That makes selecting, subdividing (chapter 12) and bending during animation much nicer. Splitting into triangles happens automatically at the end.</p>
+<p>So why do 3D artists prefer quads? Quads line up into clean rows called <strong>edge loops</strong> that follow the shape. That makes selecting, subdividing (chapter {{#modeling}}) and bending during animation much nicer. Splitting into triangles happens automatically at the end.</p>
 
 <h2>A neat fact: Euler's formula</h2>
 <p>For any closed mesh without holes, <span class="m">V − E + F = 2</span>. A cube: 8 − 12 + 6 = 2. A pyramid: 5 − 8 + 5 = 2. Check the counter on the sphere and the cylinder: still 2! A ring-shaped mesh like a donut gives 0. Mathematicians call this number the <em>Euler characteristic</em>, and it counts holes.</p>
@@ -234,7 +234,7 @@ ${box('try', 'mn', `<ul><li><b>Орой</b> горимд нэг булан дэ�
 
 <h2>Гурвалжин: график карт үнэндээ юу зурдаг вэ</h2>
 <p>График карт (GPU) зөвхөн гурвалжин зурдаг. Гурван цэг үргэлж нэг хавтгай дээр оршдог, гурвалжин хэзээ ч нугарч, хонхойж чаддаггүй тул будахад хялбар бөгөөд хурдан. Зурахаас өмнө квад бүр 2 гурвалжин, n-гон бүр <span class="m">n − 2</span> гурвалжинд хуваагдана. Нуугдмал диагоналиудыг харахын тулд <b>Гурвалжлах</b>-ыг асаа.</p>
-<p>Тэгвэл 3D уран бүтээлчид яагаад квадыг илүүд үздэг вэ? Квадууд хэлбэрийг даган <strong>ирмэгийн гогцоо</strong> (edge loop) гэж нэрлэгдэх цэвэрхэн эгнээ үүсгэдэг. Энэ нь сонгох, хуваах (12-р бүлэг), анимацийн үед нугалахад илүү тохиромжтой. Гурвалжинд хуваах ажил эцэст нь автоматаар хийгддэг.</p>
+<p>Тэгвэл 3D уран бүтээлчид яагаад квадыг илүүд үздэг вэ? Квадууд хэлбэрийг даган <strong>ирмэгийн гогцоо</strong> (edge loop) гэж нэрлэгдэх цэвэрхэн эгнээ үүсгэдэг. Энэ нь сонгох, хуваах ({{#modeling}}-р бүлэг), анимацийн үед нугалахад илүү тохиромжтой. Гурвалжинд хуваах ажил эцэст нь автоматаар хийгддэг.</p>
 
 <h2>Сонирхолтой баримт: Эйлерийн томьёо</h2>
 <p>Нүхгүй битүү аливаа мешийн хувьд <span class="m">V − E + F = 2</span>. Куб: 8 − 12 + 6 = 2. Пирамид: 5 − 8 + 5 = 2. Бөмбөрцөг, цилиндр дээрх тоолуурыг шалга: мөн л 2! Пончик шиг цагираг хэлбэрийн меш 0 өгнө. Математикчид энэ тоог <em>Эйлерийн характеристик</em> гэх бөгөөд энэ нь нүхний тоог илэрхийлдэг.</p>
@@ -267,7 +267,7 @@ ${box('try', 'ja', `<ul><li><b>頂点</b>モードで角をクリックし、ス
 
 <h2>三角形：グラフィックスカードが本当に描くもの</h2>
 <p>グラフィックスカード（GPU）が描けるのは三角形だけです。3つの点は必ず1つの平面上にあり、三角形は曲がったりへこんだりできないので、塗りつぶしが簡単で速いのです。描く前に、四角形は2つの三角形に、Nゴンは <span class="m">n − 2</span> 個の三角形に分割されます。<b>三角形化</b>をオンにすると、隠れた対角線が見えます。</p>
-<p>では、なぜ3Dアーティストは四角形を好むのでしょう？四角形は形に沿って<strong>エッジループ</strong>というきれいな列を作ります。選択や細分化（第12章）、アニメーションで曲げるときにずっと扱いやすくなるのです。三角形への分割は、最後に自動で行われます。</p>
+<p>では、なぜ3Dアーティストは四角形を好むのでしょう？四角形は形に沿って<strong>エッジループ</strong>というきれいな列を作ります。選択や細分化（第{{#modeling}}章）、アニメーションで曲げるときにずっと扱いやすくなるのです。三角形への分割は、最後に自動で行われます。</p>
 
 <h2>おもしろい事実：オイラーの公式</h2>
 <p>穴のない閉じたメッシュなら、必ず <span class="m">V − E + F = 2</span> です。立方体：8 − 12 + 6 = 2。ピラミッド：5 − 8 + 5 = 2。球や円柱でもカウンターを確かめてみてください。やはり2です！ドーナツのような輪の形だと0になります。数学ではこの数を<em>オイラー標数</em>と呼び、穴の数を表します。</p>
