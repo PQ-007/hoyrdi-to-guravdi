@@ -369,6 +369,24 @@ a.card:hover { border-color: var(--border-strong); box-shadow: var(--shadow-lift
 .card b { display: block; color: var(--accent2); margin-bottom: 3px; }
 .card small { color: var(--muted); }
 
+/* ---------------------------------------------------------------- node chains, sockets, spreadsheets */
+.nchain { display: grid; gap: 0.5rem; margin-bottom: 0.625rem; }
+.nchain .nd { position: relative; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--surface-2); overflow: hidden; }
+.nchain .nd + .nd::before { content: ""; position: absolute; left: 0.9rem; top: -0.55rem; width: 1px; height: 0.5rem; background: var(--faint); }
+.nchain .nd-h { padding: 0.2rem 0.55rem; background: var(--surface-3); font: 600 0.75rem var(--font); color: var(--text); }
+.nchain .nd-h span { font-weight: 400; color: var(--muted); }
+.nchain .nd-v { display: flex; align-items: center; gap: 0.45rem; padding: 0.25rem 0.55rem; font: 12px/1.5 var(--mono); color: #cfd4da; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sk { display: inline-block; flex: none; width: 0.6rem; height: 0.6rem; border-radius: 50%; }
+.sk.big { width: 0.85rem; height: 0.85rem; border-radius: 3px; }
+.sock { display: inline-block; width: 0.65rem; height: 0.65rem; margin-right: 0.4rem; border-radius: 50%; background: var(--c); vertical-align: -0.05rem; }
+.ramp-sw { display: inline-block; width: 2rem; height: 0.7rem; border-radius: 3px; vertical-align: middle; }
+.sheet { width: 100%; border-collapse: collapse; font: 11.5px/1.5 var(--mono); color: #cfd4da; margin: 0.25rem 0 0.5rem; }
+.sheet th { text-align: right; font-weight: 500; color: var(--muted); border-bottom: 1px solid var(--border-strong); padding: 0.15rem 0.35rem; white-space: nowrap; }
+.sheet td { text-align: right; padding: 0.1rem 0.35rem; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.sheet th:first-child, .sheet td:first-child { text-align: left; color: var(--muted); }
+.sheet tr.on td { background: rgba(255, 166, 77, 0.12); color: var(--text); }
+.calc.muted { color: var(--muted); }
+
 /* ---------------------------------------------------------------- glossary */
 .gloss-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.25rem; padding-bottom: 1.5rem; border-bottom: 1px solid var(--border); }
 .gloss-search { position: relative; flex: 0 1 26rem; min-width: 0; }

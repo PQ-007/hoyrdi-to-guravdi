@@ -19,11 +19,13 @@ python3 -m http.server 8000   # then open http://localhost:8000
 | 1 | Coordinates & vectors | 10 | Materials, UVs & textures |
 | 2 | Meshes | 11 | Animation & rigging |
 | 3 | Projection | 12 | Modeling, modifiers & the pipeline |
-| 4 | Rotation & trigonometry | ★ | Glossary (about 70 terms) |
-| 5 | Matrices & transforms | | |
-| 6 | Camera & the graphics pipeline | | |
-| 7 | Normals, light & depth | | |
-| 8 | Rasterization & shaders (live WebGL editor) | | |
+| 4 | Rotation & trigonometry | | |
+| 5 | Matrices & transforms | | **Part III: deeper into Blender** |
+| 6 | Camera & the graphics pipeline | 13 | Shader nodes: materials as math |
+| 7 | Normals, light & depth | 14 | Lights, camera & colour (exposure, AgX, depth of field) |
+| 8 | Rasterization & shaders (live WebGL editor) | 15 | Physics & simulation (integrators, cloth, tunnelling) |
+| | | 16 | Geometry Nodes: procedural modeling |
+| | | ★ | Glossary (about 95 terms, each with a drawing) |
 
 ## How it is built
 

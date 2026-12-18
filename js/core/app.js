@@ -16,7 +16,8 @@
   APP.PARTS = {
     1: { en: 'Part I · From 3D points to 2D pixels', mn: 'I хэсэг · 3D цэгээс 2D пиксел хүртэл', ja: '第1部・3Dの点から2Dのピクセルへ' },
     2: { en: 'Part II · How 3D software works', mn: 'II хэсэг · 3D программ хэрхэн ажилладаг вэ', ja: '第2部・3Dソフトのしくみ' },
-    3: { en: 'Reference', mn: 'Лавлах', ja: 'リファレンス' },
+    3: { en: 'Part III · Deeper into Blender', mn: 'III хэсэг · Blender-ийг гүнзгийрүүлэх', ja: '第3部・Blenderをもっと深く' },
+    4: { en: 'Reference', mn: 'Лавлах', ja: 'リファレンス' },
   };
 
   APP.chapters = [];
@@ -496,7 +497,7 @@
         <div class="chapter-top"><span class="chapter-number">${ch.num != null ? String(ch.num).padStart(2, '0') : '★'}</span>${readSet.has(ch.id) ? `<span class="read-mark">✓ ${L(T.readMark)}</span>` : ''}</div>
         <h3><a href="#${ch.id}">${L(ch.title)}</a></h3>
         <p>${L(ch.blurb || ch.lead)}</p></li>`;
-    const parts = [1, 2, 3].map((p) => {
+    const parts = Object.keys(APP.PARTS).map(Number).map((p) => {
       const list = APP.chapters.filter((c) => c.part === p);
       return `<section class="part"><h2>${L(APP.PARTS[p])}</h2><ol class="chapters">${list.map(card).join('')}</ol></section>`;
     });

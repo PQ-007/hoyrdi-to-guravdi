@@ -238,6 +238,129 @@
         cage.v.forEach((p) => v.dot(p, 2.5, ACC));
       },
     },
+    // three node cards wired into a sphere
+    nodes: {
+      cam: { dist: 7.4, yaw: -1.35, pitch: 0.35, target: [0, 0, 0.3] },
+      spin: 0.08,
+      draw(v) {
+        const card = (c, w, h2) => [add(c, [-w, 0, -h2]), add(c, [w, 0, -h2]), add(c, [w, 0, h2]), add(c, [-w, 0, h2])];
+        const cards = [[-2.4, 0, 1.0], [-2.4, 0, -0.4], [-0.6, 0, 0.35]];
+        cards.forEach((c, i) => {
+          v.poly(card(c, 0.62, 0.42), '#14161a', i === 2 ? ACC : HI, 1.1);
+          v.line(add(c, [-0.62, 0, 0.26]), add(c, [0.62, 0, 0.26]), i === 2 ? ACC : MID, 1);
+        });
+        const link = (a, b, col) => {
+          let prev = a;
+          for (let i = 1; i <= 16; i++) {
+            const t = i / 16, s = t * t * (3 - 2 * t);
+            const p = [a[0] + (b[0] - a[0]) * t, 0, a[2] + (b[2] - a[2]) * s];
+            v.line(prev, p, col, 1.3);
+            prev = p;
+          }
+        };
+        link([-1.78, 0, 1.0], [-1.22, 0, 0.45], MID);
+        link([-1.78, 0, -0.4], [-1.22, 0, 0.25], MID);
+        link([0.02, 0, 0.35], [1.0, 0, 0.35], ACC);
+        const S = sphere.v.map((p) => add(V3.scale(p, 0.75), [1.85, 0, 0.35]));
+        edges(sphere, S, v, HI, 1);
+      },
+    },
+    // a lamp, its rays and the shadow of a box
+    lighting: {
+      cam: { dist: 9.4, yaw: -0.85, pitch: 0.42, target: [0.1, 0.1, 1.05] },
+      spin: 0.07,
+      draw(v) {
+        for (let i = -3; i <= 3; i++) {
+          v.line([i, -3, 0], [i, 3, 0], LO);
+          v.line([-3, i, 0], [3, i, 0], LO);
+        }
+        const Lp = [-1.3, -1.1, 2.8];
+        const B = cube.v.map((p) => add(V3.scale(p, 0.5), [0.2, 0.2, 0.5]));
+        const onFloor = (p) => lerp3(Lp, p, Lp[2] / (Lp[2] - p[2]));
+        const pts = B.map((p) => (p[2] < 0.01 ? p : onFloor(p)));
+        // 2D convex hull of the shadow points (gift wrapping)
+        const hull = [];
+        let a = pts.reduce((m, p) => (p[0] < m[0] ? p : m), pts[0]);
+        for (let k = 0; k < 12; k++) {
+          hull.push(a);
+          let b = pts[0];
+          for (const p of pts) {
+            const cr = (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
+            if (b === a || cr < 0) b = p;
+          }
+          a = b;
+          if (a === hull[0]) break;
+        }
+        v.poly(hull.map((p) => [p[0], p[1], 0.001]), 'rgba(255,166,77,.16)', ACC, 1);
+        [4, 5, 6, 7].forEach((k) => v.line(Lp, onFloor(B[k]), 'rgba(255,207,138,.35)', 1, [3, 4]));
+        edges(cube, B, v, HI, 1.3);
+        v.dot(Lp, 5, '#ffe680');
+        ring(v, Lp, 0.28, [1, 0, 0], [0, 1, 0], 'rgba(255,230,128,.5)', 1, 24);
+      },
+    },
+    // a cloth draped over a ball
+    simulation: {
+      cam: { dist: 7.4, yaw: -0.8, pitch: 0.42, target: [0, 0, 0.75] },
+      spin: 0.09,
+      draw(v, t) {
+        for (let i = -3; i <= 3; i++) {
+          v.line([i, -3, 0], [i, 3, 0], LO);
+          v.line([-3, i, 0], [3, i, 0], LO);
+        }
+        const S = sphere.v.map((p) => add(V3.scale(p, 0.9), [0, 0, 0.9]));
+        edges(sphere, S, v, LO, 1);
+        // a square cloth: wraps the top of the ball, leaves it on a tangent, hangs in folds, spreads on the floor
+        const n = 14, R = 1.9, Rs = 0.9, th0 = 1.0, s0 = Rs * th0, rr = Rs * Math.sin(th0), zr = 0.9 + Rs * Math.cos(th0);
+        const P = (i, j) => {
+          const x = -R + (2 * R * i) / n, y = -R + (2 * R * j) / n, sl = Math.hypot(x, y), ph = Math.atan2(y, x);
+          let d, z;
+          if (sl < s0) {
+            const th = sl / Rs;
+            d = (Rs + 0.03) * Math.sin(th);
+            z = 0.9 + (Rs + 0.03) * Math.cos(th);
+          } else {
+            const u = sl - s0;
+            d = rr + 0.32 * (1 - Math.exp(-u * 2.5));
+            z = zr - u * 0.95;
+            if (z < 0) (d -= z), (z = 0.01);
+            d += 0.13 * Math.sin(6 * ph + 0.4 * Math.sin(t * 0.9)) * Math.min(1, u * 1.6);
+          }
+          return [d * Math.cos(ph), d * Math.sin(ph), z];
+        };
+        for (let i = 0; i <= n; i++)
+          for (let j = 0; j <= n; j++) {
+            if (i < n) v.line(P(i, j), P(i + 1, j), j === 0 || j === n ? ACC : HI, 0.9);
+            if (j < n) v.line(P(i, j), P(i, j + 1), i === 0 || i === n ? ACC : HI, 0.9);
+          }
+      },
+    },
+    // points on a hilly ground, some of them turned into little trees
+    geonodes: {
+      cam: { dist: 8, yaw: -0.9, pitch: 0.55, target: [0, 0, 0.2] },
+      spin: 0.08,
+      draw(v) {
+        const hgt = (x, y) => 0.55 * Noise.fbm(x * 0.4 + 2, y * 0.4 + 1, 0.3, 3);
+        const n = 12, S = 2.6;
+        for (let i = 0; i <= n; i++)
+          for (let j = 0; j < n; j++) {
+            const x = -S + (2 * S * i) / n, y0 = -S + (2 * S * j) / n, y1 = -S + (2 * S * (j + 1)) / n;
+            v.line([x, y0, hgt(x, y0)], [x, y1, hgt(x, y1)], LO);
+            v.line([y0, x, hgt(y0, x)], [y1, x, hgt(y1, x)], LO);
+          }
+        for (let k = 0; k < 26; k++) {
+          const x = (Noise.hash3(k, 1, 2) * 2 - 1) * S * 0.9, y = (Noise.hash3(k, 5, 7) * 2 - 1) * S * 0.9, z = hgt(x, y), s = 0.25 + 0.3 * Noise.hash3(k, 9, 9);
+          if (k % 3) {
+            const top = [x, y, z + s * 1.6];
+            for (let i = 0; i < 5; i++) {
+              const a = (i / 5) * 6.283, b = ((i + 1) / 5) * 6.283;
+              const p = [x + Math.cos(a) * s * 0.5, y + Math.sin(a) * s * 0.5, z + 0.1], q = [x + Math.cos(b) * s * 0.5, y + Math.sin(b) * s * 0.5, z + 0.1];
+              v.line(p, q, HI, 0.9);
+              v.line(p, top, HI, 0.9);
+            }
+          } else v.dot([x, y, z], 3, ACC);
+        }
+      },
+    },
     glossary: {
       cam: { dist: 6, yaw: -1.2, pitch: 0.75 },
       draw(v) {

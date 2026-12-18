@@ -844,6 +844,309 @@
     return s + pl([[62, 77], [62, 89]], 'z');
   };
 
+  // ---- Part III: shader nodes
+  const SK = { f: '#a1a1a1', v: '#6363c7', c: '#c7c729', s: '#4dcc6b', g: '#00d6a3' };
+  const sock = (c, col, r = 2.6) => `<circle cx="${r1(c[0])}" cy="${r1(c[1])}" r="${r}" fill="${col}" stroke="var(--gf-bg)" stroke-width="0.8"/>`;
+  const sockD = (c, col, r = 3.2) => pl([[c[0], c[1] - r], [c[0] + r, c[1]], [c[0], c[1] + r], [c[0] - r, c[1]]], '', true, { fill: col, stroke: 'var(--gf-bg)', 'stroke-width': 0.8 });
+  const link = (a, b, col, dash) => {
+    const k = Math.max(8, (b[0] - a[0]) * 0.5);
+    return `<path d="M${pt(a)}C${pt([a[0] + k, a[1]])} ${pt([b[0] - k, b[1]])} ${pt(b)}" stroke="${col}" stroke-width="1.4"${dash ? ' stroke-dasharray="3 2.5"' : ''}/>`;
+  };
+  const nodeBox = (x, y, w, h, title, hdr) =>
+    rect(x, y, w, h, 'fl', 3) + rect(x, y, w, 11, '', 3, { fill: hdr }) + rect(x, y + 6, w, 5, '', 0, { fill: hdr }) + rect(x, y, w, h, 'm', 3) + tx([x + 4, y + 8.2], title, 'th sm', 'start');
+  const HDR = { tex: 'rgba(255,166,77,0.35)', conv: 'rgba(110,150,220,0.35)', shd: 'rgba(77,204,107,0.32)', geo: 'rgba(0,214,163,0.3)' };
+
+  F['Node / socket'] = () => {
+    let s = nodeBox(6, 16, 54, 62, 'Noise', HDR.tex) + nodeBox(98, 22, 56, 52, 'BSDF', HDR.shd);
+    s += link([60, 38], [98, 62], SK.f) + link([60, 50], [98, 50], SK.c);
+    s += tx([56, 40.5], 'Fac', 'sm', 'end') + tx([56, 52.5], 'Color', 'sm', 'end') + tx([10, 68.5], 'Vector', 'sm', 'start');
+    s += tx([150, 41.5], 'BSDF', 'sm', 'end') + tx([102, 52.5], 'Color', 'sm', 'start') + tx([102, 64.5], 'Rough', 'sm', 'start');
+    s += sock([60, 38], SK.f) + sock([60, 50], SK.c) + sock([6, 66], SK.v) + sock([154, 39], SK.s) + sock([98, 50], SK.c) + sock([98, 62], SK.f);
+    return s + tx([80, 94], 'out → in', 'tm');
+  };
+  F['Texture Coordinate / Mapping'] = () => {
+    const chk = (n) => (u, v, i, j) => ((i + j) % 2 ? rgb(ORA) : rgb(mix(BG, GRY, 0.18)));
+    let s = cells(8, 26, 4, 4, 10, 10, 0, chk()) + rect(8, 26, 40, 40, 'h') + tx([28, 80], 'UV', 'tm');
+    s += arrow([50, 46], [58, 46], 'm', 3.5) + nodeBox(60, 30, 40, 32, 'Mapping', HDR.conv) + tx([80, 54], '×2 ⟳20°', 'sm') + arrow([102, 46], [110, 46], 'm', 3.5);
+    let inner = '';
+    for (let j = -4; j < 12; j++) for (let i = -4; i < 12; i++) inner += rect(i * 5, j * 5, 5, 5, '', 0, { fill: (i + j) % 2 ? rgb(ORA) : rgb(mix(BG, GRY, 0.18)) });
+    s += `<svg x="112" y="26" width="40" height="40" viewBox="0 0 40 40" overflow="hidden"><g transform="rotate(20 20 20)">${inner}</g></svg>` + rect(112, 26, 40, 40, 'h');
+    return s + tx([132, 80], 'mapped', 'ta');
+  };
+  F['Noise texture / octaves'] = () => {
+    let s = '';
+    const X0 = 22, X1 = 154, n = 90;
+    const curve = (y, fn, cls) => pl(Array.from({ length: n + 1 }, (_, i) => [X0 + ((X1 - X0) * i) / n, y - fn(i / n)]), cls);
+    const oct = (k) => (t) => Math.pow(0.5, k) * Noise.perlin3(t * 3 * Math.pow(2, k) + 0.3, 0.37, 0.71);
+    [[16, 0, 'tm'], [34, 1, 'tm'], [48, 2, 'tm']].forEach(([y, k]) => (s += curve(y, (t) => oct(k)(t) * 22, 'm') + tx([14, y + 3], 'f' + (k ? '×' + (1 << k) : ''), 'sm', 'end')));
+    s += pl([[X0, 60], [X1, 60]], 'l w0');
+    s += curve(80, (t) => (oct(0)(t) + oct(1)(t) + oct(2)(t)) * 22, 'a w2') + tx([14, 83], 'Σ', 'ta', 'end');
+    return s;
+  };
+  F['Voronoi texture'] = () => {
+    const R = rng(5), B = [[6, 6], [154, 6], [154, 94], [6, 94]];
+    const ps = Array.from({ length: 13 }, () => [10 + R() * 140, 10 + R() * 80]);
+    const clip = (poly, p, q) => {
+      const m = lerp2(p, q, 0.5), d = [q[0] - p[0], q[1] - p[1]], side = (x) => (x[0] - m[0]) * d[0] + (x[1] - m[1]) * d[1];
+      const out = [];
+      poly.forEach((a, i) => {
+        const b = poly[(i + 1) % poly.length], sa = side(a), sb = side(b);
+        if (sa <= 0) out.push(a);
+        if (sa * sb < 0) out.push(lerp2(a, b, sa / (sa - sb)));
+      });
+      return out;
+    };
+    let s = '';
+    ps.forEach((p, i) => {
+      let poly = B;
+      ps.forEach((q, j) => j !== i && (poly = clip(poly, p, q)));
+      const t = R();
+      s += pl(poly, '', true, { fill: rgb(mix(mix(BG, GRY, 0.1), ORA, t * 0.75)), stroke: 'var(--gf-bg)', 'stroke-width': 1.4 });
+    });
+    return s + ps.map((p) => dot(p, 1.6, 'fh')).join('');
+  };
+  F['ColorRamp / Map Range'] = () => {
+    const X0 = 26, W = 126, N = 42, a = 0.38, b = 0.62, ss = (u) => smoothstep(clamp((u - a) / (b - a), 0, 1));
+    const strip = (y, h, f) => cells(X0, y, N, 1, W / N, h, 0, (u) => f(u));
+    let s = strip(12, 12, (u) => rgb(mix(BG, GRY, u * 0.9))) + rect(X0, 12, W, 12, 'm') + tx([X0 - 3, 21], 'in', 'sm', 'end');
+    s += strip(44, 12, (u) => rgb(mix(mix(BG, GRY, 0.08), ORA, ss(u)))) + rect(X0, 44, W, 12, 'm');
+    for (const [t, c] of [[a, rgb(mix(BG, GRY, 0.08))], [b, rgb(ORA)]]) {
+      const x = X0 + W * t;
+      s += pl([[x, 24], [x, 44]], 'l ds') + pl([[x, 57], [x - 4, 64], [x + 4, 64]], '', true, { fill: c, stroke: '#d9dde2', 'stroke-width': 0.8 });
+    }
+    s += strip(76, 12, (u) => rgb(mix(BG, GRY, 0.9 * ss(u)))) + rect(X0, 76, W, 12, 'm') + tx([X0 - 3, 85], 'out', 'sm', 'end');
+    return s + arrow([X0 + W / 2, 64], [X0 + W / 2, 73], 'a', 3) + tx([X0 - 3, 53], 'ramp', 'sm', 'end');
+  };
+
+  // ---- Part III: light
+  const rays = (c, r0, r1_, n = 8, cls = 'a w0', a0 = 0) => Array.from({ length: n }, (_, i) => pl([polar(c, r0, a0 + (i * 2 * Math.PI) / n), polar(c, r1_, a0 + (i * 2 * Math.PI) / n)], cls)).join('');
+  F['Light types'] = () => {
+    let s = '';
+    s += dot([22, 40], 4.5) + rays([22, 40], 8, 14);
+    s += pl([[52, 22], [68, 22]], 'l') + dot([60, 24], 3.5) + pl([[60, 24], [46, 60]], 'a') + pl([[60, 24], [74, 60]], 'a') + ell([60, 60], 14, 3.5, 'a');
+    s += pl([[88, 24], [116, 24], [110, 34], [82, 34]], 'fa a', true);
+    for (const x of [88, 99, 110]) s += arrow([x - 1, 38], [x - 1, 58], 'a w0', 3);
+    s += dot([138, 26], 5) + rays([138, 26], 8, 12, 8);
+    for (const x of [128, 138, 148]) s += arrow([x + 4, 38], [x - 4, 60], 'a ds', 3);
+    ['Point', 'Spot', 'Area', 'Sun'].forEach((t, i) => (s += tx([[22, 60, 99, 138][i], 80], t, 'tm')));
+    return s;
+  };
+  F['Inverse-square law'] = () => {
+    const P = cam({ yaw: -0.45, pitch: 0.22, s: 30, cx: 16, cy: 50 }), S = [0, 0, 0];
+    const sq = (d, h) => [[d, -h, -h], [d, h, -h], [d, h, h], [d, -h, h]];
+    const A = sq(1.6, 0.3), B = sq(3.2, 0.6);
+    let s = '';
+    for (let k = 0; k < 4; k++) s += P.l3([S, B[k]], 'l ds');
+    s += P.l3(A, 'fa a', true) + P.l3(B, 'fb h', true);
+    s += P.l3([[3.2, 0, -0.6], [3.2, 0, 0.6]], 'm') + P.l3([[3.2, -0.6, 0], [3.2, 0.6, 0]], 'm');
+    for (let k = 0; k < 4; k++) s += P.l3([S, A[k]], 'a w0');
+    s += dot(P(S), 4) + rays(P(S), 6, 9, 8);
+    s += tx(add2(P([1.6, 0, -0.3]), [0, 12]), 'd', 'ta') + tx(add2(P([3.2, 0, -0.6]), [0, 12]), '2d', 'tm');
+    return s + tx([156, 94], 'E ÷ 4', 'ta', 'end');
+  };
+  F['Soft shadow / penumbra'] = () => {
+    const x1 = 64, x2 = 96, ly = 12, o1 = 52, o2 = 108, oy = 54, fy = 80, k = (fy - ly) / (oy - ly);
+    const vis = (x) => {
+      const c = 1 - 1 / k, lo = Math.max(x1, (o1 - x / k) / c), hi = Math.min(x2, (o2 - x / k) / c);
+      return 1 - Math.max(0, hi - lo) / (x2 - x1);
+    };
+    let s = cells(4, fy, 76, 1, 2, 8, 0, (u) => rgb(mix(mix(BG, BG, 0), ORA, 0.06 + 0.6 * vis(4 + u * 152))));
+    const at = (l, o) => [l + (o - l) * k, fy];
+    s += pl([[x1, ly], at(x1, o2)], 'l ds') + pl([[x2, ly], at(x2, o1)], 'l ds') + pl([[x1, ly], at(x1, o1)], 'm ds') + pl([[x2, ly], at(x2, o2)], 'm ds');
+    s += rect(o1, oy - 3, o2 - o1, 6, 'fl') + rect(o1, oy - 3, o2 - o1, 6, 'h');
+    s += pl([[x1, ly], [x2, ly]], 'a w2') + pl([[x1 - 2, ly - 4], [x2 + 2, ly - 4]], 'a w0');
+    s += tx([80, 97], 'umbra', 'tm') + tx([(at(x2, o1)[0] + at(x1, o1)[0]) / 2, 97], 'penumbra', 'sm');
+    return s;
+  };
+  F['Exposure / stops'] = () => {
+    let s = '';
+    [-2, -1, 0, 1, 2].forEach((st, i) => {
+      const x = 8 + i * 30, lin = 0.18 * Math.pow(2, st), v = Math.min(1, Math.pow(lin, 1 / 2.2));
+      s += rect(x, 24, 24, 30, '', 3, { fill: rgb(mix(BG, WHT, v)) }) + rect(x, 24, 24, 30, i === 2 ? 'a' : 'm', 3);
+      s += tx([x + 12, 70], (st > 0 ? '+' : st < 0 ? '−' : '') + Math.abs(st), i === 2 ? 'ta' : 'th') + tx([x + 12, 84], ['×¼', '×½', '×1', '×2', '×4'][i], 'sm');
+    });
+    return s;
+  };
+  const axes = (x0, y0, x1, y1) => pl([[x0, y0], [x0, y1], [x1, y1]], 'm');
+  F['View transform (AgX / Filmic)'] = () => {
+    const X0 = 18, X1 = 152, Y0 = 10, Y1 = 82, mx = (st) => X0 + ((st + 6) / 12) * (X1 - X0), my = (v) => Y1 - v * (Y1 - Y0);
+    const n = 80, std = [], agx = [];
+    for (let i = 0; i <= n; i++) {
+      const st = -6 + (12 * i) / n;
+      std.push([mx(st), my(Math.min(1, Math.pow(0.18 * Math.pow(2, st), 1 / 2.2)))]);
+      agx.push([mx(st), my(1 / (1 + Math.exp(-0.62 * (st + 0.25))) * 1.0)]);
+    }
+    let s = pl([[X0, my(1)], [X1, my(1)]], 'l ds') + axes(X0, Y0, X1, Y1);
+    s += pl(std, 'm w2') + pl(agx, 'a w2');
+    const clipSt = Math.log2(1 / 0.18);
+    s += dot([mx(clipSt), my(1)], 2.4, 'fh') + tx([mx(clipSt) - 3, my(1) - 3], 'clip', 'sm', 'end');
+    s += tx([mx(3.6), my(0.78)], 'AgX', 'ta', 'start') + tx([mx(-1.2), my(0.52)], 'Standard', 'sm', 'end');
+    return s + tx([X1, 94], 'scene light (stops)', 'sm', 'end') + tx([X0 - 3, my(1) + 3], '1', 'sm', 'end');
+  };
+  F['Color space (sRGB / linear / Non-Color)'] = () => {
+    const X0 = 22, X1 = 100, Y0 = 10, Y1 = 86, mx = (v) => X0 + v * (X1 - X0), my = (v) => Y1 - v * (Y1 - Y0);
+    const srgb = Array.from({ length: 61 }, (_, i) => [mx(i / 60), my(Math.pow(i / 60, 1 / 2.2))]);
+    let s = axes(X0, Y0, X1, Y1) + pl([[mx(0), my(0)], [mx(1), my(1)]], 'm ds') + pl(srgb, 'a w2');
+    const g = Math.pow(0.18, 1 / 2.2);
+    s += pl([[mx(0.18), my(0)], [mx(0.18), my(g)], [mx(0), my(g)]], 'l ds') + dot([mx(0.18), my(g)], 2.2);
+    s += tx([mx(0.18), 95], '0.18', 'sm') + tx([X0 - 2, my(g) + 3], '.46', 'sm', 'end');
+    s += tx([mx(0.5), my(0.82)], 'sRGB', 'ta', 'end') + tx([mx(0.56), my(0.3)], 'linear', 'sm', 'start');
+    const sw = (y, lab, f) => cells(112, y, 12, 1, 3.6, 9, 0, (u) => rgb(mix(BG, WHT, f(u)))) + tx([112, y - 3], lab, 'sm', 'start');
+    return s + sw(22, 'linear', (u) => u) + sw(48, 'sRGB', (u) => Math.pow(u, 1 / 2.2)) + rect(112, 66, 43, 18, 'fl', 2) + tx([133.5, 78], 'Non-Color', 'sm');
+  };
+  F['Depth of field / f-stop'] = () => {
+    let s = camIcon(16, 36) + pl([[28, 52], [156, 52]], 'l w0');
+    const obj = [[52, 9], [96, 0], [140, 6]];
+    obj.forEach(([x], i) => (s += rect(x - 4, 30, 8, 22, i === 1 ? 'fa a' : 'fb h', 2)));
+    s += pl([[96, 14], [96, 60]], 'a ds') + tx([96, 11], 'focus', 'ta');
+    obj.forEach(([x, r]) => {
+      if (r) for (const [rr, o] of [[r, 0.14], [r * 0.6, 0.18], [r * 0.3, 0.3]]) s += `<circle cx="${x}" cy="78" r="${rr}" fill="rgba(255,166,77,${o})"/>`;
+      s += dot([x, 78], r ? 1 : 2.2, r ? 'fm' : 'fA');
+    });
+    return s + tx([16, 82], 'f/1.4', 'sm');
+  };
+  F['Three-point lighting'] = () => {
+    const S = [80, 56];
+    let s = circ(S, 11, 'fb h') + arc(S, 11, 0.9 * Math.PI, 1.55 * Math.PI, 'a w2');
+    s += `<g transform="rotate(-90 80 88)">${camIcon(80, 88)}</g>`;
+    const lamp = (p, r, cls, lab, la) => {
+      const d = [S[0] - p[0], S[1] - p[1]], L = Math.hypot(d[0], d[1]), e = [S[0] - (d[0] / L) * 15, S[1] - (d[1] / L) * 15];
+      return arrow(add2(p, [(d[0] / L) * (r + 4), (d[1] / L) * (r + 4)]), e, cls === 'fA' ? 'a' : 'm', 4) + dot(p, r, cls) + rays(p, r + 2, r + 5, 8, cls === 'fA' ? 'a w0' : 'm w0') + tx(add2(p, la), lab, cls === 'fA' ? 'ta' : 'tm');
+    };
+    s += lamp([30, 30], 5, 'fA', 'Key', [0, -11]) + lamp([132, 48], 3.5, 'fm', 'Fill', [0, -9]) + lamp([108, 10], 3, 'fA', 'Rim', [19, 3]);
+    return s;
+  };
+
+  // ---- Part III: simulation
+  F['Time step / substeps'] = () => {
+    const X0 = 14, fw = 34, y = 72;
+    let s = pl([[X0, y], [X0 + fw * 4, y]], 'm');
+    const ball = (x) => [x, 60 - 44 * Math.sin(Math.PI * ((x - X0) / (fw * 4)))];
+    s += pl(Array.from({ length: 41 }, (_, i) => ball(X0 + (fw * 4 * i) / 40)), 'l ds');
+    for (let f = 0; f <= 4; f++) {
+      const x = X0 + f * fw;
+      s += pl([[x, y - 5], [x, y + 5]], 'h') + tx([x, y + 15], String(f + 1), 'tm') + dot(ball(x), 3, 'fh');
+    }
+    for (let k = 1; k < 4; k++) {
+      const x = X0 + fw + (k * fw) / 4;
+      s += pl([[x, y - 3], [x, y + 3]], 'a') + dot(ball(x), 1.8, 'fA');
+    }
+    s += pd(`M${X0 + fw} ${y - 9}v-3h${fw}v3`, 'a w0') + tx([X0 + fw * 1.5, y - 14], 'Δt / 4', 'ta');
+    return s + tx([156, 96], 'frames', 'sm', 'end');
+  };
+  F['Integrator (Euler / Verlet)'] = () => {
+    const C = [54, 50], r0 = 20, h = 0.3;
+    let s = pl([[C[0] - 46, C[1]], [C[0] + 46, C[1]]], 'l w0') + pl([[C[0], C[1] + 46], [C[0], C[1] - 46]], 'l w0');
+    s += tx([C[0] + 46, C[1] + 9], 'x', 'sm', 'end') + tx([C[0] + 4, 8], 'v', 'sm', 'start');
+    s += circ(C, r0, 'h w2');
+    let x = 1, v = 0;
+    const pts = [];
+    for (let i = 0; i < 18; i++) {
+      pts.push([C[0] + x * r0, C[1] - v * r0]);
+      [x, v] = [x + h * v, v - h * x];
+    }
+    s += pl(pts, 'a') + pts.map((p) => dot(p, 1.5)).join('');
+    s += pl([[104, 30], [116, 30]], 'a') + tx([120, 33], 'Euler', 'ta', 'start') + tx([104, 44], 'spirals out', 'sm', 'start');
+    return s + pl([[104, 64], [116, 64]], 'h w2') + tx([120, 67], 'Verlet', 'th', 'start') + tx([104, 78], 'stays round', 'sm', 'start');
+  };
+  F['Cloth (mass–spring)'] = () => {
+    const X0 = 14, Y0 = 16, d = 20, at = (i, j) => [X0 + i * d, Y0 + j * d + (j ? 2 * Math.sin(i * 0.9 + j) : 0)];
+    let s = '';
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 5; i++) {
+      if (i < 4) s += pl([at(i, j), at(i + 1, j)], 'h w0');
+      if (j < 3) s += pl([at(i, j), at(i, j + 1)], 'h w0');
+    }
+    s += pl([at(1, 1), at(2, 2)], 'a') + pl([at(2, 1), at(1, 2)], 'a');
+    s += pd(`M${pt(at(0, 3))}Q${pt(add2(at(1, 3), [0, 9]))} ${pt(at(2, 3))}`, 'v') + pd(`M${pt(at(2, 3))}Q${pt(add2(at(3, 3), [0, 9]))} ${pt(at(4, 3))}`, 'v');
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 5; i++) s += dot(at(i, j), 1.8, 'fh');
+    s += rect(at(0, 0)[0] - 3, at(0, 0)[1] - 3, 6, 6, 'fA') + rect(at(4, 0)[0] - 3, at(4, 0)[1] - 3, 6, 6, 'fA');
+    s += pl([[106, 30], [120, 30]], 'h') + tx([124, 33], 'stretch', 'sm', 'start') + pl([[106, 50], [120, 50]], 'a') + tx([124, 53], 'shear', 'sm', 'start');
+    return s + pl([[106, 70], [120, 70]], 'v') + tx([124, 73], 'bend', 'sm', 'start');
+  };
+  const sq2 = (c, h, a, cls) => pl([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => [c[0] + h * (u * Math.cos(a) - v * Math.sin(a)), c[1] + h * (u * Math.sin(a) + v * Math.cos(a))]), cls, true);
+  F['Rigid body'] = () => {
+    let s = pl([[4, 86], [156, 86]], 'h') + pl([[4, 86], [156, 86], [156, 96], [4, 96]], 'fl', true);
+    s += pd('M22 18Q70 6 86 70', 'a ds');
+    s += sq2([22, 22], 8, 0.2, 'l') + sq2([52, 22], 9, 0.75, 'm') + sq2([76, 44], 9.5, 1.3, 'fb h') + sq2([92, 76], 10, 0, 'fb a');
+    s += sq2([130, 76], 10, 0, 'fb h') + sq2([130, 56], 10, 0, 'fb h');
+    return s + tx([140, 94.5], 'Passive', 'sm') + tx([78, 84], 'Active', 'ta', 'end');
+  };
+  F['Tunnelling'] = () => {
+    let s = rect(80, 12, 7, 80, 'fl') + rect(80, 12, 7, 80, 'h');
+    s += tx([6, 22], '1 step', 'sm', 'start') + pl([[18, 36], [110, 36]], 'l ds');
+    s += circ([20, 36], 5, 'm') + circ([58, 36], 5, 'm') + circ([108, 36], 5, 'fa a') + arrow([64, 30], [100, 30], 'a w0', 3);
+    s += tx([6, 60], 'substeps', 'sm', 'start') + pl([[18, 74], [74, 74]], 'l ds');
+    for (const x of [20, 37, 54]) s += circ([x, 74], 5, 'l');
+    s += circ([74, 74], 5, 'fb h') + rays([80, 74], 2, 5, 5, 'a w0', 0.6);
+    return s + tx([122, 40], 'missed', 'ta', 'start') + tx([96, 78], 'hit', 'th', 'start');
+  };
+  F['Simulation cache'] = () => {
+    const X0 = 10, w = 11.5, y = 38;
+    let s = '';
+    for (let i = 0; i < 12; i++) {
+      s += rect(X0 + i * w, y, w - 2, 18, i < 8 ? 'fa a' : 'l', 1.5);
+      if (i < 11) s += pd(`M${X0 + i * w + 5} ${y + 22}q${w / 2} 6 ${w} 0`, i < 7 ? 'a w0' : 'l w0');
+    }
+    const ph = X0 + 5 * w + 4.75;
+    s += pl([[ph, 24], [ph, 64]], 'h') + pl([[ph - 3.5, 24], [ph + 3.5, 24], [ph, 29]], 'fh', true);
+    s += tx([X0, y - 6], 'baked', 'ta', 'start') + tx([X0 + 12 * w - 2, y - 6], 'not yet', 'sm', 'end');
+    return s + tx([80, 84], 'frame n needs frame n−1', 'sm');
+  };
+
+  // ---- Part III: geometry nodes
+  F['Attribute'] = () => {
+    const P = cam({ s: 15, cx: 30, cy: 56 }), pts = [];
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) pts.push([i * 0.9, j * 0.9, 0.25 * Math.sin(i + j * 2)]);
+    let s = '';
+    for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) {
+      if (i < 2) s += P.l3([pts[j * 3 + i], pts[j * 3 + i + 1]], 'm w0');
+      if (j < 2) s += P.l3([pts[j * 3 + i], pts[j * 3 + i + 3]], 'm w0');
+    }
+    pts.forEach((p, k) => (s += dot(P(p), k === 4 ? 2.8 : 1.6, k === 4 ? 'fA' : 'fh')));
+    const X = 62, rows = [[0, '-0.9 -0.9 0.6', 0.2], [3, '-0.9 0.0 0.7', 0.5], [4, ' 0.0 0.0 0.0', 0.9], [5, ' 0.9 0.0 0.4', 0.4], [8, ' 0.9 0.9 0.7', 0.7]];
+    s += rect(X, 14, 94, 76, 'fl', 2) + tx([X + 4, 23], '#', 'th sm', 'start') + tx([X + 16, 23], 'position', 'th sm', 'start') + tx([X + 90, 23], 'w', 'th sm', 'end');
+    rows.forEach(([i, p, w], k) => {
+      const y = 38 + k * 12;
+      if (i === 4) s += rect(X + 1, y - 8.5, 92, 11, 'fa');
+      s += tx([X + 4, y], String(i), 'sm', 'start') + tx([X + 16, y], p, i === 4 ? 'ta sm' : 'sm', 'start') + rect(X + 80, y - 5, 10 * w, 4, i === 4 ? 'fA' : 'fm', 1);
+    });
+    return s + pl([[X, 27], [X + 94, 27]], 'm w0');
+  };
+  F['Field'] = () => {
+    let s = nodeBox(6, 30, 40, 36, 'Noise', HDR.tex) + tx([42, 54.5], 'Fac', 'sm', 'end') + link([46, 52], [70, 52], SK.f, true) + sockD([46, 52], SK.f);
+    s += sockD([70, 52], SK.f) + tx([70, 44], 'Scale', 'sm');
+    for (let j = 0; j < 5; j++) for (let i = 0; i < 6; i++) {
+      const x = 84 + i * 13, y = 22 + j * 14, f = 0.5 + 0.9 * Noise.perlin3(i * 0.45, j * 0.45, 0.3);
+      s += dot([x, y], 0.8 + 4.2 * clamp(f, 0.05, 1), 'fA');
+    }
+    return s + tx([116, 96], 'value per point', 'sm');
+  };
+  F['Instance'] = () => {
+    const P = cam({ s: 10, cx: 26, cy: 54 });
+    let s = rect(8, 32, 36, 40, 'fl', 3) + solid(P, CUBE, { cls: 'fb a', xf: (p) => S3(p, 0.9) }) + tx([26, 84], '1 mesh', 'ta');
+    const R = rng(3), cps = [[86, 24], [120, 18], [148, 34], [96, 58], [132, 62], [108, 86], [148, 82]];
+    for (const [x, y] of cps) s += pl([[44, 52], [x, y]], 'l w0 ds');
+    for (const [x, y] of cps) {
+      const k = 0.45 + R() * 0.5, a = R() * 1.6, Q = cam({ s: 10 * k, cx: x, cy: y, yaw: -0.6 + a });
+      s += solid(Q, CUBE, { cls: 'fb h' });
+    }
+    return s + tx([26, 24], '4×4 each', 'sm');
+  };
+  F['Distribute points / Poisson disk'] = () => {
+    const panel = (x0, poisson, seed) => {
+      const R = rng(seed), pts = [], dmin = 9.5;
+      for (let t = 0; t < (poisson ? 900 : 34); t++) {
+        const p = [x0 + 4 + R() * 62, 12 + R() * 62];
+        if (poisson && pts.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < dmin)) continue;
+        pts.push(p);
+      }
+      let s = rect(x0, 8, 70, 70, 'fl', 3);
+      if (poisson) s += pts.slice(0, 5).map((p) => circ(p, dmin / 2, 'a w0 ds')).join('');
+      return s + pts.map((p) => dot(p, 1.8, poisson ? 'fA' : 'fh')).join('');
+    };
+    return panel(6, false, 4) + panel(84, true, 9) + tx([41, 92], 'Random', 'tm') + tx([119, 92], 'Poisson Disk', 'ta');
+  };
+
   // ------------------------------------------------------------------ public
   const cache = {};
   APP.glossFig = (key) => {

@@ -162,3 +162,55 @@ const M4 = {
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const lerp = (a, b, t) => a + (b - a) * t;
 const smoothstep = (t) => t * t * (3 - 2 * t);
+
+// Perlin gradient noise (Ken Perlin's "improved noise", 2002) plus fractal sums of it.
+// This is the same idea as Blender's Noise Texture: smooth random hills, layered in octaves.
+const Noise = (() => {
+  const p = new Uint8Array(512);
+  const perm = Array.from({ length: 256 }, (_, i) => i);
+  let s = 1337;
+  for (let i = 255; i > 0; i--) {
+    s = (s * 16807) % 2147483647;
+    const j = s % (i + 1);
+    [perm[i], perm[j]] = [perm[j], perm[i]];
+  }
+  for (let i = 0; i < 512; i++) p[i] = perm[i & 255];
+  const fade = (t) => t * t * t * (t * (t * 6 - 15) + 10);
+  const grad = (hh, x, y, z) => {
+    const q = hh & 15, u = q < 8 ? x : y, v = q < 4 ? y : q === 12 || q === 14 ? x : z;
+    return (q & 1 ? -u : u) + (q & 2 ? -v : v);
+  };
+  // smooth noise in about −1…1
+  function perlin3(x, y, z) {
+    const X = Math.floor(x) & 255, Y = Math.floor(y) & 255, Z = Math.floor(z) & 255;
+    x -= Math.floor(x);
+    y -= Math.floor(y);
+    z -= Math.floor(z);
+    const u = fade(x), v = fade(y), w = fade(z);
+    const A = p[X] + Y, AA = p[A] + Z, AB = p[A + 1] + Z, B = p[X + 1] + Y, BA = p[B] + Z, BB = p[B + 1] + Z;
+    return lerp(
+      lerp(lerp(grad(p[AA], x, y, z), grad(p[BA], x - 1, y, z), u), lerp(grad(p[AB], x, y - 1, z), grad(p[BB], x - 1, y - 1, z), u), v),
+      lerp(lerp(grad(p[AA + 1], x, y, z - 1), grad(p[BA + 1], x - 1, y, z - 1), u), lerp(grad(p[AB + 1], x, y - 1, z - 1), grad(p[BB + 1], x - 1, y - 1, z - 1), u), v),
+      w
+    );
+  }
+  // fractal Brownian motion: octaves of noise, each twice as fine and `rough` times as strong
+  function fbm(x, y, z, octaves = 3, rough = 0.5) {
+    let amp = 1, freq = 1, sum = 0, norm = 0;
+    for (let i = 0; i < octaves; i++) {
+      sum += amp * perlin3(x * freq, y * freq, z * freq);
+      norm += amp;
+      amp *= rough;
+      freq *= 2;
+    }
+    return sum / norm;
+  }
+  // a repeatable random number in [0, 1) for integer lattice cells
+  function hash3(i, j, k = 0, seed = 0) {
+    let hh = Math.imul(i, 374761393) ^ Math.imul(j, 668265263) ^ Math.imul(k, 1440662683) ^ Math.imul(seed + 1, 2246822519);
+    hh = Math.imul(hh ^ (hh >>> 13), 1274126177);
+    hh ^= hh >>> 16;
+    return (hh >>> 0) / 4294967296;
+  }
+  return { perlin3, fbm, hash3 };
+})();
